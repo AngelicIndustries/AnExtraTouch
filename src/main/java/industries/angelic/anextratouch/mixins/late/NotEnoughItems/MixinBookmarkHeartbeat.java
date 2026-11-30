@@ -16,7 +16,7 @@ import codechicken.nei.NEIClientConfig;
 import codechicken.nei.bookmark.BookmarkGrid;
 import codechicken.nei.bookmark.BookmarkItem;
 import codechicken.nei.bookmark.BookmarksGridSlot;
-import codechicken.nei.drawable.DrawableResource;
+import industries.angelic.anextratouch.compat.nei.FavoriteHeart;
 import industries.angelic.anextratouch.handlers.client.BookmarkHeartbeat;
 
 @Mixin(value = BookmarkGrid.class, remap = false)
@@ -57,7 +57,7 @@ public abstract class MixinBookmarkHeartbeat extends ItemsGrid<BookmarksGridSlot
 
     @Unique
     private static void anextratouch$heart(Rectangle4i rect, long elapsed) {
-        DrawableResource heart = AccessorFavoriteHeart.anextratouch$heart();
+        FavoriteHeart heart = FavoriteHeart.get();
         int texture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         GL11.glPushAttrib(
             GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_CURRENT_BIT | GL11.GL_DEPTH_BUFFER_BIT);
@@ -69,12 +69,11 @@ public abstract class MixinBookmarkHeartbeat extends ItemsGrid<BookmarksGridSlot
             GL11.glDepthMask(false);
             GL11.glEnable(GL11.GL_BLEND);
             GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-            GL11.glColor4f(1, 1, 1, BookmarkHeartbeat.alpha(elapsed));
             GL11.glTranslatef(rect.x + rect.w / 2F, rect.y + rect.h / 2F, 0);
             float scale = BookmarkHeartbeat.scale(elapsed);
             GL11.glScalef(scale, scale, 1);
-            GL11.glTranslatef(-heart.width / 2F, -heart.height / 2F, 0);
-            heart.draw(0, 0);
+            GL11.glTranslatef(-heart.getWidth() / 2F, -heart.getHeight() / 2F, 0);
+            heart.draw(BookmarkHeartbeat.alpha(elapsed));
         } finally {
             GL11.glPopMatrix();
             GL11.glPopAttrib();
