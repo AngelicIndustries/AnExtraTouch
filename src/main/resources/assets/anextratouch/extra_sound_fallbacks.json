@@ -82,5 +82,7 @@
   "minecraft:block.fire.extinguish": "minecraft:random.fizz",
   "minecraft:block.ender_chest.open": "minecraft:random.chestopen",
   "minecraft:block.stone.step": "minecraft:step.stone",
-  "minecraft:item.bundle.drop_contents": "minecraft:random.pop"
+  "minecraft:item.bundle.drop_contents": "minecraft:random.pop",
+  "minecraft:block.iron.place": "minecraft:dig.stone",
+  "minecraft:block.copper.place": "minecraft:dig.stone"
 }

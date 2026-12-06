@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.function.Predicate;
 
 import net.minecraft.block.Block;
+import net.minecraft.block.material.Material;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.audio.SoundCategory;
 import net.minecraft.client.audio.SoundEventAccessorComposite;
@@ -17,6 +18,7 @@ import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemBoat;
 import net.minecraft.item.ItemBucket;
 import net.minecraft.item.ItemCarrotOnAStick;
+import net.minecraft.item.ItemDoor;
 import net.minecraft.item.ItemDye;
 import net.minecraft.item.ItemEgg;
 import net.minecraft.item.ItemEmptyMap;
@@ -41,6 +43,7 @@ import net.minecraftforge.fluids.FluidRegistry;
 
 import industries.angelic.anextratouch.compat.EfrInventoryCompat;
 import industries.angelic.anextratouch.handlers.client.ItemSoundRegistry;
+import industries.angelic.anextratouch.mixins.early.minecraft.AccessorExtraItemDoor;
 import industries.angelic.anextratouch.mixins.early.minecraft.AccessorExtraSoundHandler;
 
 /** Per-item pack events take precedence; unknown items use AET's classifier and blocks' step sounds. */
@@ -161,6 +164,15 @@ public final class InventorySoundRegistry {
         if (item instanceof ItemEgg) return category("egg");
         if (item instanceof ItemBucket) return category("bucket");
         if (item instanceof ItemExpBottle) return category("potion");
+        if (item instanceof ItemDoor) return door(((AccessorExtraItemDoor) item).anextratouch$material());
+        return ExtraSounds.id("item.pickup");
+    }
+
+    /** A door item is no block item, so it sounds like the door it places, by the material it was made with. */
+    static ResourceLocation door(Material material) {
+        if (material == Material.wood) return category("wood");
+        if (material == Material.iron) return category("iron");
+        if (material == Material.rock) return category("stone");
         return ExtraSounds.id("item.pickup");
     }
 

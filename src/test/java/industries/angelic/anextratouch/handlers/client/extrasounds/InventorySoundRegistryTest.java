@@ -6,6 +6,7 @@ import java.io.InputStreamReader;
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 
+import net.minecraft.block.material.Material;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemBoat;
 import net.minecraft.item.ItemBow;
@@ -82,6 +83,25 @@ public class InventorySoundRegistryTest {
         assertEquals(
             ExtraSounds.id("item.category.gear.diamond"),
             InventorySoundRegistry.fallback(stack(new ItemHoe(Item.ToolMaterial.EMERALD))));
+    }
+
+    @Test
+    public void doorItemsSoundLikeTheMaterialTheyAreMadeOf() throws Exception {
+        JsonObject definitions;
+        try (InputStreamReader reader = new InputStreamReader(
+            getClass().getResourceAsStream("/assets/anextratouch/sounds.json"),
+            StandardCharsets.UTF_8)) {
+            definitions = new JsonParser().parse(reader)
+                .getAsJsonObject();
+        }
+        Material[] materials = { Material.wood, Material.iron, Material.rock };
+        String[] categories = { "wood", "iron", "stone" };
+        for (int i = 0; i < materials.length; i++) {
+            ResourceLocation sound = InventorySoundRegistry.door(materials[i]);
+            assertEquals(ExtraSounds.id("item.category." + categories[i]), sound);
+            assertTrue(definitions.has(sound.getResourcePath()));
+        }
+        assertEquals(ExtraSounds.id("item.pickup"), InventorySoundRegistry.door(Material.glass));
     }
 
     @Test

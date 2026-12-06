@@ -27510,6 +27510,384 @@
       }
     ]
   },
+  "item.pickup.dimdoors.Rift Key": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "anextratouch:item.category.keys",
+        "type": "event"
+      }
+    ]
+  },
+  "item.pickup.dimdoors.Golden Door Item": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "anextratouch:item.category.iron",
+        "type": "event"
+      }
+    ]
+  },
+  "item.pickup.dimdoors.Rift Signature": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "anextratouch:item.category.gear.iron",
+        "type": "event"
+      }
+    ]
+  },
+  "item.pickup.dimdoors.Stabilized Rift Signature": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "anextratouch:item.category.gear.iron",
+        "type": "event"
+      }
+    ]
+  },
+  "item.pickup.dimdoors.Rift Remover": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "anextratouch:item.category.gear.golden",
+        "type": "event"
+      }
+    ]
+  },
+  "item.pickup.dimdoors.Rift Stabilizer": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "anextratouch:item.category.gear.diamond",
+        "type": "event"
+      }
+    ]
+  },
+  "item.pickup.dimdoors.Stable Fabric Item": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "anextratouch:item.category.banner",
+        "type": "event"
+      }
+    ]
+  },
+  "item.pickup.dimdoors.World Thread": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "anextratouch:item.pickup.minecraft.string",
+        "type": "event"
+      }
+    ]
+  },
+  "item.pickup.dimdoors.Frayed Filament": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "anextratouch:item.pickup.minecraft.string",
+        "type": "event"
+      }
+    ]
+  },
+  "item.pickup.dimdoors.Infrangible Fiber": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "anextratouch:item.pickup.minecraft.string",
+        "type": "event"
+      }
+    ]
+  },
+  "item.pickup.dimdoors.Enduring Fibers": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "anextratouch:item.pickup.minecraft.string",
+        "type": "event"
+      }
+    ]
+  },
+  "item.pickup.dimdoors.Liminal Lint": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "anextratouch:item.category.banner",
+        "type": "event"
+      }
+    ]
+  },
+  "item.pickup.dimdoors.Fabric of Finality": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "anextratouch:item.category.banner",
+        "type": "event"
+      }
+    ]
+  },
+  "item.pickup.dimdoors.Solid Static": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "anextratouch:item/static/burst",
+        "volume": 0.3
+      }
+    ]
+  },
+  "item.pickup.dimdoors.dungeon_door.etfuturum.copper_door.item": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "anextratouch:item.category.copper",
+        "type": "event"
+      }
+    ]
+  },
+  "item.pickup.dimdoors.dungeon_door.etfuturum.exposed_copper_door.item": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "anextratouch:item.category.copper",
+        "type": "event"
+      }
+    ]
+  },
+  "item.pickup.dimdoors.dungeon_door.etfuturum.oxidized_copper_door.item": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "anextratouch:item.category.copper",
+        "type": "event"
+      }
+    ]
+  },
+  "item.pickup.dimdoors.dungeon_door.etfuturum.waxed_copper_door.item": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "anextratouch:item.category.copper",
+        "type": "event"
+      }
+    ]
+  },
+  "item.pickup.dimdoors.dungeon_door.etfuturum.waxed_exposed_copper_door.item": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "anextratouch:item.category.copper",
+        "type": "event"
+      }
+    ]
+  },
+  "item.pickup.dimdoors.dungeon_door.etfuturum.waxed_oxidized_copper_door.item": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "anextratouch:item.category.copper",
+        "type": "event"
+      }
+    ]
+  },
+  "item.pickup.dimdoors.dungeon_door.etfuturum.waxed_weathered_copper_door.item": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "anextratouch:item.category.copper",
+        "type": "event"
+      }
+    ]
+  },
+  "item.pickup.dimdoors.dungeon_door.etfuturum.weathered_copper_door.item": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "anextratouch:item.category.copper",
+        "type": "event"
+      }
+    ]
+  },
+  "item.pickup.dimdoors.warp_door.Growthcraft_Bamboo.grc.bambooDoor.item": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "anextratouch:item.pickup.minecraft.bamboo",
+        "type": "event"
+      }
+    ]
+  },
+  "item.pickup.dimdoors.warp_door.etfuturum.bamboo_door.item": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "anextratouch:item.pickup.minecraft.bamboo",
+        "type": "event"
+      }
+    ]
+  },
+  "item.pickup.dimdoors.warp_door.etfuturum.bop_bamboo_door.item": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "anextratouch:item.pickup.minecraft.bamboo",
+        "type": "event"
+      }
+    ]
+  },
+  "item.pickup.dimdoors.warp_door.plantmegapack.bambooAsperDoor.item": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "anextratouch:item.pickup.minecraft.bamboo",
+        "type": "event"
+      }
+    ]
+  },
+  "item.pickup.dimdoors.warp_door.plantmegapack.bambooFargesiaRobustaDoor.item": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "anextratouch:item.pickup.minecraft.bamboo",
+        "type": "event"
+      }
+    ]
+  },
+  "item.pickup.dimdoors.warp_door.plantmegapack.bambooGiantTimberDoor.item": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "anextratouch:item.pickup.minecraft.bamboo",
+        "type": "event"
+      }
+    ]
+  },
+  "item.pickup.dimdoors.warp_door.plantmegapack.bambooGoldenDoor.item": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "anextratouch:item.pickup.minecraft.bamboo",
+        "type": "event"
+      }
+    ]
+  },
+  "item.pickup.dimdoors.warp_door.plantmegapack.bambooMosoDoor.item": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "anextratouch:item.pickup.minecraft.bamboo",
+        "type": "event"
+      }
+    ]
+  },
+  "item.pickup.dimdoors.warp_door.plantmegapack.bambooShortTassledDoor.item": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "anextratouch:item.pickup.minecraft.bamboo",
+        "type": "event"
+      }
+    ]
+  },
+  "item.pickup.dimdoors.warp_door.plantmegapack.bambooTimorBlackDoor.item": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "anextratouch:item.pickup.minecraft.bamboo",
+        "type": "event"
+      }
+    ]
+  },
+  "item.pickup.dimdoors.warp_door.plantmegapack.bambooTropicalBlueDoor.item": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "anextratouch:item.pickup.minecraft.bamboo",
+        "type": "event"
+      }
+    ]
+  },
+  "item.pickup.dimdoors.warp_door.plantmegapack.bambooWetForestDoor.item": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "anextratouch:item.pickup.minecraft.bamboo",
+        "type": "event"
+      }
+    ]
+  },
+  "item.pickup.dimdoors.transdimensional_trapdoor.TwilightForest.tile.TFTrapDoorCanopy": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "anextratouch:item.pickup.TwilightForest.tile.TFTrapDoorCanopy",
+        "type": "event"
+      }
+    ]
+  },
+  "item.pickup.dimdoors.transdimensional_trapdoor.TwilightForest.tile.TFTrapDoorDarkwood": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "anextratouch:item.pickup.TwilightForest.tile.TFTrapDoorDarkwood",
+        "type": "event"
+      }
+    ]
+  },
+  "item.pickup.dimdoors.transdimensional_trapdoor.TwilightForest.tile.TFTrapDoorMangrove": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "anextratouch:item.pickup.TwilightForest.tile.TFTrapDoorMangrove",
+        "type": "event"
+      }
+    ]
+  },
+  "item.pickup.dimdoors.transdimensional_trapdoor.TwilightForest.tile.TFTrapDoorMine": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "anextratouch:item.pickup.TwilightForest.tile.TFTrapDoorMine",
+        "type": "event"
+      }
+    ]
+  },
+  "item.pickup.dimdoors.transdimensional_trapdoor.TwilightForest.tile.TFTrapDoorSort": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "anextratouch:item.pickup.TwilightForest.tile.TFTrapDoorSort",
+        "type": "event"
+      }
+    ]
+  },
+  "item.pickup.dimdoors.transdimensional_trapdoor.TwilightForest.tile.TFTrapDoorTime": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "anextratouch:item.pickup.TwilightForest.tile.TFTrapDoorTime",
+        "type": "event"
+      }
+    ]
+  },
+  "item.pickup.dimdoors.transdimensional_trapdoor.TwilightForest.tile.TFTrapDoorTrans": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "anextratouch:item.pickup.TwilightForest.tile.TFTrapDoorTrans",
+        "type": "event"
+      }
+    ]
+  },
+  "item.pickup.dimdoors.transdimensional_trapdoor.TwilightForest.tile.TFTrapDoorTwilight": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "anextratouch:item.pickup.TwilightForest.tile.TFTrapDoorTwilight",
+        "type": "event"
+      }
+    ]
+  },
   "item.pickup.ProjectZulu|Core.WaterDroplet": {
     "category": "player",
     "sounds": [
@@ -27950,6 +28328,28 @@
       {
         "name": "anextratouch:item/jewelry/amulet",
         "volume": 0.63
+      }
+    ]
+  },
+  "item.category.iron": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "minecraft:block.iron.place",
+        "type": "event",
+        "volume": 0.7,
+        "pitch": 1.7
+      }
+    ]
+  },
+  "item.category.copper": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "minecraft:block.copper.place",
+        "type": "event",
+        "volume": 0.7,
+        "pitch": 1.7
       }
     ]
   },

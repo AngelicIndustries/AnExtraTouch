@@ -2,7 +2,7 @@
 
 Snapshot: 2026-11-01. Source: `../AdventuraArcana/pack/mods/*.pw.toml` and the installed jars in `../AdventuraArcana/run/client-java25/mods`. There are 123 manifest entries and 127 installed jars (including nested coremod jars).
 
-**Next: 22 - Dimensional Doors** (06 - Adventura Arcana Core, 07 - Biomic, 14 - Uralte Zauber and 15 - Mob Rewind wait while they are in development). Growthcraft, Cooking for Blockheads, Spice of Life, Plant Mega Pack, Natura, Netherlicious, Aether Legacy Departure, Fether, Twilight Forest, Mo' Creatures Legacy, Wild Mobs, Mowzie's Mobs, Mutant Creatures, Project Zulu and Battlegear 2 are accepted.
+**Next: 23 - OpenBlocks** (06 - Adventura Arcana Core, 07 - Biomic, 14 - Uralte Zauber and 15 - Mob Rewind wait while they are in development). Growthcraft, Cooking for Blockheads, Spice of Life, Plant Mega Pack, Natura, Netherlicious, Aether Legacy Departure, Fether, Twilight Forest, Mo' Creatures Legacy, Wild Mobs, Mowzie's Mobs, Mutant Creatures, Project Zulu, Battlegear 2 and Dimensional Doors are accepted.
 
 ## Scope and workflow
 
@@ -41,7 +41,7 @@ Snapshot: 2026-11-01. Source: `../AdventuraArcana/pack/mods/*.pw.toml` and the i
 | 19 | Mutant Creatures | Accepted | Shards, Chemical X, skeleton parts, equipment and special drops | Creeper-minion controls; preserve existing ability sounds |
 | 20 | Project Zulu | Accepted | Food, seeds, flowers, drops, gear and unusual materials | Animal-name, flower-pot and tombstone interfaces |
 | 21 | Battlegear 2 for Backhand | Accepted | Bows, shields, quivers, heraldry and weapon materials | Weapon/quiver inventory transitions and transfers |
-| 22 | Dimensional Doors | Queued | Door materials, keys and other dimensional items | Inspect item state changes; installed local build differs from manifest |
+| 22 | Dimensional Doors | Accepted | Door materials, keys and other dimensional items | Inspect item state changes; installed local build differs from manifest |
 | 23 | OpenBlocks | Queued | Tools, tanks, glider, books, utility items and block materials | Custom transfer controls, tank interactions and guide pages |
 | 24 | BiblioCraft + BiblioWoods BOP/Natura | Queued | Books, catalogs, clipboards, tools, framing parts and furniture materials | Book/catalog pages and specialized display/storage transfers |
 | 25 | Storage Drawers + bundled addons | Queued | Keys, upgrades, drawer materials and only variants enabled in this pack | Direct insertion/extraction and bulk actions; ordinary GUI hooks may miss these |
@@ -945,4 +945,48 @@ in development). All under `extraModInteractions` unless noted.
   the cue now follows any flag change on use and on screen close. Left-click
   toggling (a packet) is off in the pack's Spice of Life config and stays
   uncued.
+
+## Dimensional Doors review - 2026-12-06
+
+- Source: jack's fork (`../DimensionalDoors`, in the pack's `localMods`; the
+  run's `dimdoors-7e560f8-snapshot.jar`). Registry names from the test world's
+  `level.dat`: 30 items (`dimdoors:Rift Key`, spaces kept), 82 door variants
+  (`dimdoors:warp_door.Natura.door.redwood.item`) and 75 trapdoor variants from
+  the fork's door and trapdoor variant lists. Fadeblooms are off in the pack.
+- Door items (`ItemDoor`, not block items) had the generic pickup everywhere,
+  vanilla's included. New classifier rule: a door item sounds like its
+  material: wood `item.category.wood`, iron `item.category.iron` (new: modern
+  `block.iron.place`, 0.7/1.7), stone `item.category.stone`. Door variants copy
+  their base door's material and step sound, so most need nothing.
+- 41 definitions, 42 with Solid Static below (see EXTRA_SOUNDS.md): the Golden Door item (claims wood) as
+  iron, copper door variants as `item.category.copper` (new: modern
+  `block.copper.place`, 0.7/1.7), bamboo door variants as bamboo, the Twilight
+  Forest trapdoor variants as their bases, and the plain items: Rift Key keys,
+  signatures iron gear, remover gold, stabilizer diamond (their recipes),
+  thread and fibers string, Stable Fabric, Liminal Lint and Fabric of Finality
+  cloth. Fabric blocks keep their stone block sound; footsteps already map them.
+- Interaction: the mod plays its own sounds for keys and locks, rift
+  signatures, the stabilizer, the blade, closing rifts and locked doors; EFR's
+  door sounds cover opening doors. Nothing borrows `random.bow`. Per jack, all
+  in the fork: door placement plays the door's place sound (placing doors was
+  silent, also on rifts and for the plain Golden and Quartz doors); the fork's
+  own doors and the Transdimensional Trapdoor get wood and metal block sounds
+  (they were stone, so a Warp Door broke like stone); a missed Rift Remover or
+  Rift Stabilizer that lights up rift cores plays a shimmer, not again while
+  they are still lit (Uralte Zauber's spell lights them without it); a Warp
+  Door refused in a personal pocket and a Stabilizer used on a stable rift
+  first played the mod's `doorLocked` clunk.
+- Shimmer: from `/tmp/aet-riftcore-sounds/index.html` jack picked RC29, an
+  excerpt of bassimat's CC0 "Long Bright Shimmer Pad" (2.48 s for 0.24 s),
+  bundled in the fork as `rift/cores.ogg` (`dimdoors:rift.cores`).
+- jack's check: pickups, door items, door placing and breaking, and the
+  shimmer work. Changed per jack: the refusals get their own sound, not the
+  lock clunk, and Solid Static (a sand block to the classifier) gets a short
+  static cue. From `/tmp/aet-dd-refusal-sounds/index.html` he picked RF9, an
+  excerpt of Qvantor's CC0 "Vinyl Stop Short" (0.32 s for 0.27 s, fork
+  `rift/refused.ogg`, `dimdoors:rift.refused`), and SS1, the first 0.3 s of
+  Jace's CC0 "continuous static.wav" (AET `item/static/burst.ogg`). jack's
+  recheck: the refusal sound works; the static was too loud at volume 0.6, now
+  0.3. Dimensional Doors accepted; jack had it committed without checking the
+  quieter static.
 

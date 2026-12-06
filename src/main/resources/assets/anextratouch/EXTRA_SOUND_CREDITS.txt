@@ -33,6 +33,7 @@ minecraft:block.bone_block.place -> minecraft:dig.stone
 minecraft:block.chain.step -> anextratouch:armor.medium_walk
 minecraft:block.chorus_flower.grow -> minecraft:random.orb
 minecraft:block.conduit.ambient.short -> minecraft:note.bassattack
+minecraft:block.copper.place -> minecraft:dig.stone
 minecraft:block.copper_door.close -> minecraft:random.door_close
 minecraft:block.copper_door.open -> minecraft:random.door_open
 minecraft:block.coral_block.place -> minecraft:mob.slime.small
@@ -42,6 +43,7 @@ minecraft:block.ender_chest.open -> minecraft:random.chestopen
 minecraft:block.fire.extinguish -> minecraft:random.fizz
 minecraft:block.glass.place -> minecraft:dig.glass
 minecraft:block.honey_block.place -> minecraft:mob.slime.small
+minecraft:block.iron.place -> minecraft:dig.stone
 minecraft:block.iron_trapdoor.close -> minecraft:random.door_close
 minecraft:block.iron_trapdoor.open -> minecraft:random.door_open
 minecraft:block.ladder.step -> minecraft:step.ladder
@@ -321,6 +323,16 @@ Changes: excerpt at 0.02-0.11 s; mono, 44.1 kHz; 120 Hz high-pass; 3 ms fade in 
 a third of the excerpt; peak normalized to -6 dB; Ogg Vorbis quality 6.
 Playback volume 1.0. Picked from the blowgun audition page (BG8).
 SHA-256 item/blowgun/shoot.ogg: 0b37854befce032684746c9d676b94ff2007aea0792f82c039eea865da5184cf
+
+Dimensional Doors' Solid Static in the inventory uses an excerpt from "continuous static.wav" by Jace:
+https://freesound.org/people/Jace/sounds/35291/
+License: Creative Commons Zero 1.0 (CC0-1.0)
+https://creativecommons.org/publicdomain/zero/1.0/
+Source audio: the sound page's public HQ Ogg preview.
+Changes: excerpt at 0.00-0.30 s; mono, 44.1 kHz; 120 Hz high-pass; 3 ms fade in / fade out over
+a third of the excerpt (at most 40 ms); peak normalized to -6 dB; Ogg Vorbis quality 6.
+Playback volume 0.3. Picked from the Dimensional Doors refusal audition page (SS1).
+SHA-256 item/static/burst.ogg: dcae21f21b57da71642744183df975fae5c8cacefb5f357ba375785b55b509c9
 
 Keyboard type/move/erase/cut/paste handling uses excerpts from
 "Single Key Press Sounds" by eklee, qubodup:

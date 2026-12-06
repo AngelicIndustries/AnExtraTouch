@@ -382,6 +382,27 @@ its Baubles slot the leather equip, and turning a shield's arrow catching on or
 off a light lever click (`extraModInteractions`). Shields keep Battlegear's own
 blocking sound.
 
+Door items are no block items and had the generic pickup. They now sound like
+the door they place, by the material they were made with: wood like wood
+(`item.category.wood`), iron like a modern iron block (`item.category.iron`) and
+stone like stone. That covers vanilla's doors and most mods' doors.
+
+Dimensional Doors (jack's fork; 30 items, 82 door variants and 75 trapdoor
+variants in the pack) has 42 definitions. Its doors follow the door rule; the
+Golden Door's item claims wood and sounds like iron. Door variants made from
+copper doors sound like modern copper (`item.category.copper`), those made from
+bamboo doors like bamboo, and the trapdoor variants are block items that sound
+like their base (the Twilight Forest ones follow that mod's definitions). The
+Rift Key sounds like keys, the Rift Signatures like iron gear, the Rift Remover
+like gold and the Rift Stabilizer like diamond (what they are made of), World
+Thread and the fibers like string, and Stable Fabric, Liminal Lint and Fabric of
+Finality like cloth, and Solid Static plays a short burst of static (a CC0
+excerpt from Jace's "continuous static.wav", the recording behind the block's
+own hiss). The Rift Blade and the music discs keep the classifier's cues. The mod plays its own sounds for keys, locks, rift signatures, the
+stabilizer, the blade and closing rifts; the fork adds door placement sounds,
+wood and metal block sounds for its doors and trapdoor, a shimmer when a missed
+rift tool lights up rift cores and a short stop for refused actions.
+
 Spice of Life - Carrot Edition 2.2.12 uses paper for the food journal, light
 metal contact for the iron lunch box, and `item.category.paper_bag` for the lunch
 bag: a short crinkle excerpted from MichaelGillighan's CC0 "03 - Bolsa llena.wav"

@@ -34,6 +34,7 @@ public class EarlyMixinLoader extends AngelEarlyMixinLoader {
             .addMixin("AccessorSoundEventComposite", MixinBuilder.Side.CLIENT)
             .addMixin("AccessorReloadableResources", MixinBuilder.Side.CLIENT)
             .addMixin("AccessorFallbackResources", MixinBuilder.Side.CLIENT)
+            .addMixin("AccessorExtraItemDoor", MixinBuilder.Side.CLIENT)
             .addMixin("MixinSoundTrace", MixinBuilder.Side.CLIENT)
             .addMixin("MixinBookPageButton", MixinBuilder.Side.CLIENT)
             .addMixin("MixinExtraSoundResources", MixinBuilder.Side.CLIENT)
