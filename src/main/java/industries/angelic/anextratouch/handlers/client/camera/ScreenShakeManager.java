@@ -18,6 +18,7 @@ public final class ScreenShakeManager {
         public final Vector3d position = new Vector3d(Double.POSITIVE_INFINITY);
         double startTime;
         short version = 1;
+        long serial;
         private float noiseOffsetX;
         private float noiseOffsetY;
         private float noiseOffsetZ;
@@ -33,6 +34,7 @@ public final class ScreenShakeManager {
             lengthInSeconds = 2.0f;
             position.set(Double.POSITIVE_INFINITY);
             startTime = time;
+            serial = ++started;
             // Pick independent noise paths once per event, keeping motion smooth between frames.
             ThreadLocalRandom random = ThreadLocalRandom.current();
             noiseOffsetX = random.nextFloat() * 256f;
@@ -45,6 +47,7 @@ public final class ScreenShakeManager {
     private static final Slot[] instances = new Slot[64];
     private static long instanceMask;
     private static double lastTime;
+    private static long started;
 
     // calculated offset for the current frame
     private static double offsetX;
@@ -95,6 +98,22 @@ public final class ScreenShakeManager {
         if (!isHandleValid(handle)) return create();
         get(handle).setDefaults(lastTime);
         return handle;
+    }
+
+    /** How many shakes have started so far, to find the ones started after with scaleStartedSince. */
+    public static long started() {
+        return started;
+    }
+
+    /** Scales the shakes started since started() returned the given count, as at most full trauma. */
+    public static void scaleStartedSince(long count, float factor) {
+        long mask = instanceMask;
+        while (mask != 0L) {
+            int index = Long.numberOfTrailingZeros(mask);
+            mask &= ~(1L << index);
+            Slot ss = instances[index];
+            if (ss.serial > count) ss.trauma = Math.min(ss.trauma, 1f) * factor;
+        }
     }
 
     public static void onCameraUpdate(double time, double deltaTime, Vector3d cameraPos) {

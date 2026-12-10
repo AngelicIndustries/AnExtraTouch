@@ -91,4 +91,5 @@ dependencies {
 
     // Test
     testImplementation("junit:junit:4.13.2")
+    testRuntimeOnly("org.joml:joml:1.10.9") // GTNHLib loads this in game; tests have no mod loader
 }
