@@ -2,6 +2,7 @@ package industries.angelic.anextratouch.mixins.early.minecraft;
 
 import java.util.Random;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.projectile.EntityArrow;
 import net.minecraft.util.AxisAlignedBB;
@@ -234,13 +235,15 @@ public class MixinEntityClient {
             double splashY = anextratouch$resolveSplashY(self);
             boolean centerInsideFluid = anextratouch$isSplashInsideFluid(self.worldObj, self.posX, splashY, self.posZ);
             if (!centerInsideFluid) {
+                Entity player = Minecraft.getMinecraft().thePlayer;
                 WaterSplashManager.INSTANCE.spawnEmitter(
                     self.worldObj,
                     self.posX,
                     splashY,
                     self.posZ,
                     self.width,
-                    anextratouch$getMaxSplashSpeed());
+                    anextratouch$getMaxSplashSpeed(),
+                    self == player || player != null && self == player.ridingEntity);
                 anextratouch$playClientSplashSound(self, self.posX, splashY, self.posZ);
             }
             if (!WaterSplashManager.isLavaSplash(self.worldObj, self.posX, splashY, self.posZ)) {

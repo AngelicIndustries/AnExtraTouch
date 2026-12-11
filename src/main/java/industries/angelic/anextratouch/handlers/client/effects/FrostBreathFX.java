@@ -1,6 +1,7 @@
 package industries.angelic.anextratouch.handlers.client.effects;
 
 import net.minecraft.client.particle.EntityFX;
+import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 
 import cpw.mods.fml.relauncher.Side;
@@ -10,6 +11,7 @@ import cpw.mods.fml.relauncher.SideOnly;
 public class FrostBreathFX extends EntityFX {
 
     private final float baseScale;
+    private int brightness;
 
     public FrostBreathFX(World world, double x, double y, double z, double vx, double vy, double vz, boolean baby) {
         super(world, x, y, z, 0, 0, 0);
@@ -38,6 +40,7 @@ public class FrostBreathFX extends EntityFX {
 
         this.particleAlpha = 0.2f;
         this.particleGravity = 0.0f;
+        this.brightness = super.getBrightnessForRender(0.0f);
     }
 
     @Override
@@ -56,17 +59,36 @@ public class FrostBreathFX extends EntityFX {
         float sizeFraction = Math.min(ageFraction * 32.0f, 1.0f);
         this.particleScale = this.baseScale * sizeFraction;
 
-        this.moveEntity(this.motionX, this.motionY, this.motionZ);
+        // Breath drifts a quarter block at most over its whole life. Entity collision gathered block and entity
+        // boxes every tick for that; stopping at the first solid block looks the same.
+        double x = this.posX + this.motionX;
+        double y = this.posY + this.motionY;
+        double z = this.posZ + this.motionZ;
+        if (this.worldObj.getBlock(MathHelper.floor_double(x), MathHelper.floor_double(y), MathHelper.floor_double(z))
+            .getMaterial()
+            .blocksMovement()) {
+            this.motionX = 0;
+            this.motionY = 0;
+            this.motionZ = 0;
+        } else {
+            this.setPosition(x, y, z);
+        }
 
         // DECELERATION ZAAAAM
         this.motionX *= 0.96;
         this.motionY *= 0.96;
         this.motionZ *= 0.96;
 
-        if (this.onGround) {
-            this.motionX *= 0.7;
-            this.motionZ *= 0.7;
+        // Light hardly changes over a puff's second or two of life.
+        if ((this.particleAge & 3) == 0) {
+            this.brightness = super.getBrightnessForRender(0.0f);
         }
+    }
+
+    /** Light read every few ticks, not for every particle in every frame. */
+    @Override
+    public int getBrightnessForRender(float partialTicks) {
+        return this.brightness;
     }
 
     @Override

@@ -13,9 +13,11 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.particle.EntityFX;
 import net.minecraft.client.renderer.ActiveRenderInfo;
 import net.minecraft.client.renderer.Tessellator;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.passive.EntityHorse;
 import net.minecraft.entity.passive.EntitySheep;
+import net.minecraft.entity.passive.EntityWaterMob;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.ResourceLocation;
@@ -39,6 +41,14 @@ public class BreathHandler {
 
     private static final ResourceLocation PARTICLE_TEX = new ResourceLocation("textures/particle/particles.png");
     private final List<FrostBreathFX> breathParticles = new ArrayList<>();
+    /**
+     * Only the nearest few mobs breathe, and the particles are capped: a world where every mob breathes had over two
+     * thousand puffs at once.
+     */
+    private static final int MAX_BREATHERS = 16, MAX_PARTICLES = 384;
+    private final EntityLivingBase[] breathers = new EntityLivingBase[MAX_BREATHERS];
+    private final double[] breatherDistances = new double[MAX_BREATHERS];
+    private int breatherCount;
     /**
      * For the "cold" dimension mode: how far around the head ice and snow count, how many blocks of it make breath
      * show, and how long a look holds, in ticks.
@@ -67,11 +77,7 @@ public class BreathHandler {
             return;
         }
 
-        if (!AnExtraTouch.vic.breath.breathUpOffsets.containsKey(event.entity.getClass())) {
-            return;
-        }
-        // Per entity rather than per class: a zombie horse is a horse.
-        if (!Config.breathUndead && living.isEntityUndead()) {
+        if (breathParticles.size() >= MAX_PARTICLES || !isBreather(living)) {
             return;
         }
 
@@ -161,6 +167,46 @@ public class BreathHandler {
         breathParticles.add(particle);
     }
 
+    private boolean isBreather(EntityLivingBase entity) {
+        for (int i = 0; i < breatherCount; i++) {
+            if (breathers[i] == entity) return true;
+        }
+        return false;
+    }
+
+    /** Picks the nearest mobs that may breathe, once a tick before entities update. */
+    private void selectBreathers(Minecraft mc) {
+        for (int i = 0; i < breatherCount; i++) breathers[i] = null;
+        breatherCount = 0;
+        Entity viewer = mc.renderViewEntity;
+        if (viewer == null) return;
+        double range = (double) Config.breathRenderDistance * Config.breathRenderDistance;
+        for (Object object : mc.theWorld.loadedEntityList) {
+            if (!(object instanceof EntityLivingBase) || ((Entity) object).isDead) continue;
+            EntityLivingBase living = (EntityLivingBase) object;
+            if (!AnExtraTouch.vic.breath.breathUpOffsets.containsKey(living.getClass())) continue;
+            // Per entity rather than per class: a zombie horse is a horse.
+            if (!Config.breathUndead && living.isEntityUndead()) continue;
+            // Fish and squid don't breathe air, even when they leap out of the water.
+            if (living instanceof EntityWaterMob || living.canBreatheUnderwater()) continue;
+            double distanceSq = living.getDistanceSqToEntity(viewer);
+            if (distanceSq > range) continue;
+            if (breatherCount < MAX_BREATHERS) {
+                breathers[breatherCount] = living;
+                breatherDistances[breatherCount++] = distanceSq;
+                continue;
+            }
+            int farthest = 0;
+            for (int i = 1; i < MAX_BREATHERS; i++) {
+                if (breatherDistances[i] > breatherDistances[farthest]) farthest = i;
+            }
+            if (distanceSq < breatherDistances[farthest]) {
+                breathers[farthest] = living;
+                breatherDistances[farthest] = distanceSq;
+            }
+        }
+    }
+
     /** Whether enough ice or snow lies around the entity's head, looked up at most once a second. */
     private boolean nearIceOrSnow(EntityLivingBase entity) {
         long now = entity.worldObj.getTotalWorldTime();
@@ -242,7 +288,14 @@ public class BreathHandler {
 
     @SubscribeEvent
     public void onClientTick(TickEvent.ClientTickEvent event) {
-        if (event.phase != TickEvent.Phase.END) {
+        if (event.phase == TickEvent.Phase.START) {
+            Minecraft mc = Minecraft.getMinecraft();
+            if (Config.breathEnabled && mc.theWorld != null) {
+                selectBreathers(mc);
+            } else {
+                for (int i = 0; i < breatherCount; i++) breathers[i] = null;
+                breatherCount = 0;
+            }
             return;
         }
         if (!Config.breathEnabled || breathParticles.isEmpty()) {

@@ -2,6 +2,8 @@ package industries.angelic.anextratouch.handlers.client.effects.water;
 
 import static org.junit.Assert.*;
 
+import java.nio.ShortBuffer;
+
 import org.junit.Test;
 
 import industries.angelic.anextratouch.util.SwimBobTracker;
@@ -101,14 +103,15 @@ public class RippleFieldTest {
                         field.disturb(px + speed / 20 * input / 3, 16, 63.875F, speed, 0, 0, speed > 3 ? 0.65F : 0.4F);
                     }
                     px += speed / 20;
-                    for (int step = 0; step < 3; step++) field.step();
+                    for (int step = 0; step < RippleField.STEPS_PER_TICK; step++) field.step();
                 }
                 // The departing trail must have visible slopes, not merely a raised, flat body patch.
                 assertTrue(trailSlope(field, px) > (speed > 3 ? 0.12 : 0.04));
                 for (int z = 0; z < field.size; z++) {
                     for (int x = 0; x < field.size; x++) assertTrue(Math.abs(field.heightAt(x, z)) < 0.29F);
                 }
-                for (int step = 0; step < 180; step++) field.step();
+                // Three seconds later.
+                for (int step = 0; step < 60 * RippleField.STEPS_PER_TICK; step++) field.step();
                 assertTrue(trailSlope(field, px) > (speed > 3 ? 0.025 : 0.003));
             }
         }
@@ -127,7 +130,7 @@ public class RippleFieldTest {
                     // No horizontal travel or entry splash. Include smoothed remote-player bobs.
                     double stroke = tracker.update(tick % 20 < 10 ? bob : -bob);
                     field.swimStroke(16, 16, 63.875F, stroke, 0.4F);
-                    for (int step = 0; step < 3; step++) field.step();
+                    for (int step = 0; step < RippleField.STEPS_PER_TICK; step++) field.step();
                     for (int z = 1; z < field.size - 1; z++) {
                         for (int x = 1; x < field.size - 1; x++) {
                             assertTrue(Math.abs(field.heightAt(x, z)) < 0.25F);
@@ -148,7 +151,7 @@ public class RippleFieldTest {
                 float activeEnergy = energy(field);
                 for (int tick = 0; tick < 400; tick++) {
                     field.swimStroke(16, 16, 63.875F, tracker.update(0), 0.4F);
-                    for (int step = 0; step < 3; step++) field.step();
+                    for (int step = 0; step < RippleField.STEPS_PER_TICK; step++) field.step();
                 }
                 assertTrue(energy(field) < activeEnergy * 0.01F);
             }
@@ -164,6 +167,55 @@ public class RippleFieldTest {
             assertFalse(field.isActive());
             assertEquals(0, energy(field), 0);
         }
+    }
+
+    @Test
+    public void halfFloatsMatchIeeeHalfPrecision() {
+        float[] values = { 0.0F, -0.0F, 1.0F, -2.0F, 63.875F, 65504.0F, 5.9604645E-8F, 1.0F / 3.0F, 0.3F, -0.123456F,
+            300.37F };
+        int[] halves = { 0x0, 0x8000, 0x3C00, 0xC000, 0x53FC, 0x7BFF, 0x1, 0x3555, 0x34CD, 0xAFE7, 0x5CB1 };
+        for (int i = 0; i < values.length; i++) {
+            assertEquals(Float.toString(values[i]), halves[i], RippleField.toHalf(values[i]) & 0xFFFF);
+        }
+    }
+
+    @Test
+    public void onlyChangedTexelsAreUploaded() {
+        RippleField field = pond(4);
+        ShortBuffer data = ShortBuffer.allocate(field.size * field.size * 4);
+        int[] region = new int[4];
+        assertTrue(field.writeTexture(data, region));
+        assertArrayEquals(new int[] { 0, 0, field.size, field.size }, region);
+        assertFalse(field.writeTexture(data, region));
+
+        field.beginTick();
+        field.disturb(8, 8, 63.875F, 0, 0, 3, 0.4F);
+        for (int step = 0; step < RippleField.STEPS_PER_TICK; step++) field.step();
+        assertTrue(field.writeTexture(data, region));
+        assertTrue(region[2] < field.size / 4 && region[3] < field.size / 4);
+        assertTrue(region[0] <= 32 && region[0] + region[2] > 32 && region[1] <= 32 && region[1] + region[3] > 32);
+        assertEquals(region[2] * region[3] * 4, data.remaining());
+
+        // The previous-tick channel follows on the next tick. Once the water is still, nothing more is sent.
+        field.beginTick();
+        assertTrue(field.writeTexture(data, region));
+        for (int step = 0; step < 20000 && field.isActive(); step++) field.step();
+        field.step();
+        field.beginTick();
+        field.writeTexture(data, region);
+        field.beginTick();
+        assertFalse(field.writeTexture(data, region));
+    }
+
+    @Test
+    public void stillWaterStopsStepping() {
+        RippleField field = pond(6);
+        field.disturb(16, 16, 63.875F, 0, 0, 3, 0.4F);
+        for (int step = 0; step < 20000; step++) field.step();
+        float before = energy(field);
+        field.step();
+        assertEquals(before, energy(field), 0);
+        assertFalse(field.isActive());
     }
 
     private double trailSlope(RippleField field, double headX) {

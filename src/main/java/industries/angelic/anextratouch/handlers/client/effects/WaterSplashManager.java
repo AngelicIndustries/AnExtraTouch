@@ -37,6 +37,13 @@ public class WaterSplashManager {
     private static final int SECOND_WAVE_AGE = 8;
     private static final float SPEED_CAP = 2.0f;
     private static final float SHADER_TEXTURE_DETAIL_ALPHA = 0.55F;
+    // Splashes come from entries within range, and only a few at once besides the local player's own: a sea of
+    // leaping fish kept about a hundred splashes drawing.
+    private static final double SPAWN_RANGE_SQ = 32.0D * 32.0D;
+    private static final int MAX_EMITTERS = 12;
+    private static final double RENDER_DISTANCE_SQ = 64.0D * 64.0D;
+    // Farther than this, splashes skip the shader-water mesh and draw as plain sprites.
+    private static final double MESH_DISTANCE_SQ = 24.0D * 24.0D;
 
     private static final ResourceLocation[] SPLASH_TEX = makeFrames("water_splash");
     private static final ResourceLocation[] FOAM_TEX = makeFrames("water_splash_foam");
@@ -97,7 +104,17 @@ public class WaterSplashManager {
     private boolean texturesPreloaded;
 
     public void spawnEmitter(World world, double x, double y, double z, float width, float speed) {
+        spawnEmitter(world, x, y, z, width, speed, false);
+    }
+
+    /** Own splashes, from the local player or what it rides, always show. */
+    public void spawnEmitter(World world, double x, double y, double z, float width, float speed, boolean own) {
         if (world == null || !world.isRemote) return;
+        if (!own) {
+            Entity viewer = Minecraft.getMinecraft().renderViewEntity;
+            if (viewer != null && viewer.getDistanceSq(x, y, z) > SPAWN_RANGE_SQ) return;
+            if (emitters.size() >= MAX_EMITTERS) return;
+        }
 
         speed = Math.min(SPEED_CAP, speed);
         float height = (speed / 2f + width / 3f);
@@ -379,10 +396,21 @@ public class WaterSplashManager {
 
             for (Splash s : splashes) {
                 if (s.world != mc.theWorld) continue;
-                renderSplash(mc, s, camX, camY, camZ, partialTicks);
+                double distanceSq = distanceSq(s.x, s.y, s.z, camX, camY, camZ);
+                if (distanceSq > RENDER_DISTANCE_SQ || !EffectView.isVisible(
+                    s.x - s.width,
+                    s.y - 0.5D,
+                    s.z - s.width,
+                    s.x + s.width,
+                    s.y + s.height + 0.5D,
+                    s.z + s.width)) continue;
+                renderSplash(mc, s, camX, camY, camZ, partialTicks, distanceSq <= MESH_DISTANCE_SQ);
             }
             for (Ring r : rings) {
                 if (r.world != mc.theWorld) continue;
+                if (distanceSq(r.x, r.y, r.z, camX, camY, camZ) > RENDER_DISTANCE_SQ || !EffectView
+                    .isVisible(r.x - r.width, r.y - 0.1D, r.z - r.width, r.x + r.width, r.y + 0.1D, r.z + r.width))
+                    continue;
                 renderRing(mc, r, camX, camY, camZ, partialTicks);
             }
 
@@ -395,6 +423,11 @@ public class WaterSplashManager {
         }
     }
 
+    private static double distanceSq(double x, double y, double z, double camX, double camY, double camZ) {
+        double dx = x - camX, dy = y - camY, dz = z - camZ;
+        return dx * dx + dy * dy + dz * dz;
+    }
+
     private static int frameForAge(int prevAge, int age, float partialTicks) {
         float ageDelta = prevAge + (age - prevAge) * partialTicks;
         if (ageDelta < 0) ageDelta = 0;
@@ -404,7 +437,8 @@ public class WaterSplashManager {
         return frame;
     }
 
-    private void renderSplash(Minecraft mc, Splash s, double camX, double camY, double camZ, float partialTicks) {
+    private void renderSplash(Minecraft mc, Splash s, double camX, double camY, double camZ, float partialTicks,
+        boolean nearby) {
         int frame = frameForAge(s.prevAge, s.age, partialTicks);
         ResourceLocation tex = s.foam ? FOAM_TEX[frame] : SPLASH_TEX[frame];
         mc.getTextureManager()
@@ -426,7 +460,8 @@ public class WaterSplashManager {
         // 4 corners of a square in XZ around (fx, fy, fz), scaled by scale
         float[][] c = new float[][] { { -scale, -scale }, { -scale, scale }, { scale, scale }, { scale, -scale } };
 
-        SplashShaderMesh mesh = Config.waterSplashShaderWater && s.water
+        SplashShaderMesh mesh = nearby && Config.waterSplashShaderWater
+            && s.water
             && !s.foam
             && AngelicaShaderHelper.isShaderPackInUse() ? SplashShaderMesh.get(mc, tex) : null;
         AngelicaShaderHelper.WaterRenderScope waterScope = mesh == null ? null

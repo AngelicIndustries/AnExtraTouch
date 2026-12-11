@@ -170,7 +170,7 @@ public class Config {
     public static boolean waterWakesEnabled = true;
     public static boolean waterWakeShaderWater = true;
     public static boolean experimentalWaterWakes = false;
-    public static int experimentalWaterWakeQuality = 6;
+    public static int experimentalWaterWakeQuality = 4;
     public static float experimentalWaterWakeStrength = 1.0F;
     public static float waterWakeAlpha = 1.0f;
     public static float waterWakeDensity = 1.0f;
@@ -860,10 +860,10 @@ public class Config {
             experimentalWaterWakeQuality = config.getInt(
                 "experimentalWaterWakeQuality",
                 Categories.waterSplash,
-                6,
+                4,
                 4,
                 16,
-                "Experimental ripple samples per block, any integer from 4 to 16. Over the 32-block field, resolution is 32 times this value: 4 = 128, 6 = 192 (default), 7 = 224, 8 = 256, 16 = 512. Higher values preserve smaller ripples; CPU, memory and upload costs grow approximately with the square of this value. Applies live and resets existing ripples. Use strength to increase visibility.");
+                "Experimental ripple samples per block, any integer from 4 to 16. Over the 32-block field, resolution is 32 times this value: 4 = 128 (default), 6 = 192, 7 = 224, 8 = 256, 16 = 512. Higher values preserve smaller ripples; CPU, memory and upload costs grow approximately with the square of this value. Applies live and resets existing ripples. Use strength to increase visibility.");
             experimentalWaterWakeStrength = config.getFloat(
                 "experimentalWaterWakeStrength",
                 Categories.waterSplash,

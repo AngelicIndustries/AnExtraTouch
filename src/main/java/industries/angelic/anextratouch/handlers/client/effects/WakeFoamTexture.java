@@ -1,10 +1,12 @@
 package industries.angelic.anextratouch.handlers.client.effects;
 
+import java.nio.IntBuffer;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.client.renderer.texture.TextureUtil;
 import net.minecraft.util.ResourceLocation;
 
+import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 
@@ -12,34 +14,50 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import industries.angelic.anextratouch.Config;
 
-/** Crest foam appearance over the stock wake's white bands, with continuous samples between tiles. */
+/**
+ * Crest foam appearance over the stock wake's white bands, with continuous samples between tiles. Each wake node owns
+ * a tile, rewritten and uploaded on its own when the node's simulation moves on.
+ */
 @SideOnly(Side.CLIENT)
 final class WakeFoamTexture {
 
-    private static final int SIZE = 2048;
-    private static final int CONTENT = 65;
+    // 49 samples a block keep the foam's fine bubble walls; 33 visibly blurred them up close.
+    private static final int SIZE = 768;
+    private static final int CONTENT = 49;
     private static final int TILE = CONTENT + 2;
     private static final int COLUMNS = SIZE / TILE;
-    private static final int MAX_SLOTS = 512;
+    static final int MAX_SLOTS = COLUMNS * COLUMNS;
     private static final double DETAIL_SCALE = 2.4D;
     private static final ResourceLocation LOCATION = new ResourceLocation("anextratouch", "dynamic/wake_foam");
+    private static final int[] pixels = new int[TILE * TILE];
+    private static final IntBuffer upload = BufferUtils.createIntBuffer(TILE * TILE);
 
     private static DynamicTexture texture;
-    private static int[] pixels;
-    private static int used;
 
     private WakeFoamTexture() {}
 
-    static void beginFrame(Minecraft mc) {
+    /** Binds the atlas for tile uploads and the foam pass. */
+    static void bind(Minecraft mc) {
         if (mc == null || mc.getTextureManager() == null) return;
         ensureTexture(mc);
         CrestFoamAppearance.ensureLoaded(mc);
-        used = 0;
+        mc.getTextureManager()
+            .bindTexture(LOCATION);
+        GL11.glEnable(GL11.GL_TEXTURE_2D);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
     }
 
-    static int addTile(int blockX, int blockZ, float[] vertices, int grid, int stride) {
-        if (vertices == null || grid < 2 || stride < 4 || vertices.length < grid * grid * stride || used >= MAX_SLOTS)
-            return -1;
+    /** Writes and uploads a slot's tile into the bound atlas. False when the node shows no foam. */
+    static boolean writeTile(int slot, int blockX, int blockZ, float[] vertices, int grid, int stride) {
+        if (texture == null || slot < 0
+            || slot >= MAX_SLOTS
+            || vertices == null
+            || grid < 2
+            || stride < 4
+            || vertices.length < grid * grid * stride) return false;
         boolean visible = false;
         int samples = grid;
         int intervals = grid - 1;
@@ -52,11 +70,8 @@ final class WakeFoamTexture {
                 }
             }
         }
-        if (!visible) return -1;
+        if (!visible) return false;
 
-        int slot = used++;
-        int originX = (slot % COLUMNS) * TILE;
-        int originY = (slot / COLUMNS) * TILE;
         for (int py = 0; py < CONTENT; py++) {
             for (int px = 0; px < CONTENT; px++) {
                 float gx = px * intervals / (float) (CONTENT - 1);
@@ -71,7 +86,7 @@ final class WakeFoamTexture {
                 float a11 = density(vertices, ((y0 + 1) * samples + x0 + 1) * stride + 3);
                 float amount = lerp(lerp(a00, a10, tx), lerp(a01, a11, tx), ty);
                 if (amount <= 0.0001F) {
-                    pixels[(originY + 1 + py) * SIZE + originX + 1 + px] = white(0.0F);
+                    pixels[(1 + py) * TILE + 1 + px] = white(0.0F);
                     continue;
                 }
                 // Foam detail stays on the water as the wake passes. Wrap in double precision
@@ -80,38 +95,34 @@ final class WakeFoamTexture {
                 double v = (blockZ + py / (double) (CONTENT - 1)) / DETAIL_SCALE;
                 float pattern = CrestFoamAppearance.sample(u - Math.floor(u), v - Math.floor(v));
                 float alpha = CrestFoamAppearance.alpha(amount, pattern) * Config.waterWakeAlpha;
-                pixels[(originY + 1 + py) * SIZE + originX + 1 + px] = white(alpha);
+                pixels[(1 + py) * TILE + 1 + px] = white(alpha);
             }
         }
         for (int i = 0; i < CONTENT; i++) {
-            pixels[originY * SIZE + originX + 1 + i] = pixels[(originY + 1) * SIZE + originX + 1 + i];
-            pixels[(originY + TILE - 1) * SIZE + originX + 1 + i] = pixels[(originY + CONTENT) * SIZE + originX
-                + 1
-                + i];
-            pixels[(originY + 1 + i) * SIZE + originX] = pixels[(originY + 1 + i) * SIZE + originX + 1];
-            pixels[(originY + 1 + i) * SIZE + originX + TILE - 1] = pixels[(originY + 1 + i) * SIZE + originX
-                + CONTENT];
+            pixels[1 + i] = pixels[TILE + 1 + i];
+            pixels[(TILE - 1) * TILE + 1 + i] = pixels[CONTENT * TILE + 1 + i];
+            pixels[(1 + i) * TILE] = pixels[(1 + i) * TILE + 1];
+            pixels[(1 + i) * TILE + TILE - 1] = pixels[(1 + i) * TILE + CONTENT];
         }
-        pixels[originY * SIZE + originX] = pixels[originY * SIZE + originX + 1];
-        pixels[originY * SIZE + originX + TILE - 1] = pixels[originY * SIZE + originX + TILE - 2];
-        pixels[(originY + TILE - 1) * SIZE + originX] = pixels[(originY + TILE - 1) * SIZE + originX + 1];
-        pixels[(originY + TILE - 1) * SIZE + originX + TILE - 1] = pixels[(originY + TILE - 1) * SIZE + originX
-            + TILE
-            - 2];
-        return slot;
-    }
+        pixels[0] = pixels[1];
+        pixels[TILE - 1] = pixels[TILE - 2];
+        pixels[(TILE - 1) * TILE] = pixels[(TILE - 1) * TILE + 1];
+        pixels[(TILE - 1) * TILE + TILE - 1] = pixels[(TILE - 1) * TILE + TILE - 2];
 
-    static void uploadAndBind(Minecraft mc) {
-        if (mc == null || mc.getTextureManager() == null || texture == null || used == 0) return;
-        int rows = ((used + COLUMNS - 1) / COLUMNS) * TILE;
-        TextureUtil.uploadTexture(texture.getGlTextureId(), pixels, SIZE, rows);
-        mc.getTextureManager()
-            .bindTexture(LOCATION);
-        GL11.glEnable(GL11.GL_TEXTURE_2D);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
+        upload.clear();
+        upload.put(pixels);
+        upload.flip();
+        GL11.glTexSubImage2D(
+            GL11.GL_TEXTURE_2D,
+            0,
+            (slot % COLUMNS) * TILE,
+            (slot / COLUMNS) * TILE,
+            TILE,
+            TILE,
+            GL12.GL_BGRA,
+            GL12.GL_UNSIGNED_INT_8_8_8_8_REV,
+            upload);
+        return true;
     }
 
     static double u0(int slot) {
@@ -133,7 +144,6 @@ final class WakeFoamTexture {
     private static void ensureTexture(Minecraft mc) {
         if (texture != null) return;
         texture = new DynamicTexture(SIZE, SIZE);
-        pixels = texture.getTextureData();
         mc.getTextureManager()
             .loadTexture(LOCATION, texture);
     }

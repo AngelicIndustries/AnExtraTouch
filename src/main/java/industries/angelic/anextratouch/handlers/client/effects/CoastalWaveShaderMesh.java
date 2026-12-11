@@ -1,11 +1,13 @@
 package industries.angelic.anextratouch.handlers.client.effects;
 
+import java.nio.IntBuffer;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.client.renderer.texture.TextureUtil;
 import net.minecraft.util.ResourceLocation;
 
+import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 
@@ -28,9 +30,21 @@ public final class CoastalWaveShaderMesh {
     private static final int MAX_TILES = 96;
     private static final ResourceLocation FOAM_LOCATION = new ResourceLocation("anextratouch", "dynamic/coastal_foam");
     private static final float[] NOISE = makeNoise();
+    // Fades that depend only on the column or only on the row of the foam tile.
+    private static final float[] TRAILING = new float[TEXTURE_HEIGHT];
+    private static final float[] ENDS = new float[TEXTURE_WIDTH];
+    private static final int CLEAR = 0xFCFEFF;
+    private static final IntBuffer TILE = BufferUtils.createIntBuffer(TILE_WIDTH * TILE_HEIGHT);
     private static DynamicTexture foamTexture;
-    private static int[] pixels;
     private static int used;
+
+    static {
+        for (int y = 0; y < TEXTURE_HEIGHT; y++) TRAILING[y] = smooth((1.0F - (y / 32.0F - 1.0F)) * 2.0F);
+        for (int x = 0; x < TEXTURE_WIDTH; x++) {
+            float u = x / 256.0F;
+            ENDS[x] = smooth(Math.min(u, 1.0F - u) * 9.0F);
+        }
+    }
 
     private final float seed;
     private final float[] center = new float[SEGMENTS + 1];
@@ -50,26 +64,24 @@ public final class CoastalWaveShaderMesh {
     public static void invalidate() {
         if (foamTexture != null) foamTexture.deleteGlTexture();
         foamTexture = null;
-        pixels = null;
         CrestFoamAppearance.invalidate();
     }
 
+    /** Binds the foam atlas: each prepared wave uploads its own tile into it. */
     static void beginFrame(Minecraft mc) {
         if (foamTexture == null) {
             foamTexture = new DynamicTexture(ATLAS_WIDTH, ATLAS_HEIGHT);
-            pixels = foamTexture.getTextureData();
             mc.getTextureManager()
                 .loadTexture(FOAM_LOCATION, foamTexture);
         }
         CrestFoamAppearance.ensureLoaded(mc);
+        mc.getTextureManager()
+            .bindTexture(FOAM_LOCATION);
         used = 0;
     }
 
     void prepare(float age, float shoreAge, float alpha, float waveWidth, float waveDepth) {
-        width = waveWidth * 0.88F;
-        depth = waveDepth;
-        fade = smooth(alpha);
-        shoreSpread = smooth(shoreAge / 24.0F);
+        advance(age, shoreAge, alpha, waveWidth, waveDepth);
         float time = age * 0.05F;
         for (int i = 0; i <= SEGMENTS; i++) {
             float u = i / (float) SEGMENTS;
@@ -80,47 +92,62 @@ public final class CoastalWaveShaderMesh {
             radius[i] = (0.18F + 0.025F * noise(u * 7.0F + seed, time * 0.35F + 17.0F)) * arch
                 * (1.0F + shoreSpread * 0.6F);
         }
-        simulation.advance(age, shoreAge, width, depth * 0.36F);
         tile = used < MAX_TILES ? used++ : -1;
         if (tile >= 0) writeFoam();
     }
 
+    /** Keeps the foam simulation current for a wave that is not drawn this frame. */
+    void advance(float age, float shoreAge, float alpha, float waveWidth, float waveDepth) {
+        width = waveWidth * 0.88F;
+        depth = waveDepth;
+        fade = smooth(alpha);
+        shoreSpread = smooth(shoreAge / 24.0F);
+        simulation.advance(age, shoreAge, width, depth * 0.36F);
+        tile = -1;
+    }
+
     private void writeFoam() {
-        int ox = tile % COLUMNS * TILE_WIDTH;
-        int oy = tile / COLUMNS * TILE_HEIGHT;
+        TILE.clear();
+        for (int x = 0; x < TILE_WIDTH; x++) TILE.put(CLEAR);
         for (int y = 0; y < TEXTURE_HEIGHT; y++) {
-            float across = y / 32.0F - 1.0F;
+            TILE.put(CLEAR);
+            float rowFade = TRAILING[y] * fade;
             for (int x = 0; x < TEXTURE_WIDTH; x++) {
-                float u = x / 256.0F;
                 int at = y * TEXTURE_WIDTH + x;
-                float amount = simulation.amount(at);
-                float pattern = CrestFoamAppearance.sample(simulation.materialU(at), simulation.materialV(at));
-                float trailing = smooth((1.0F - across) * 2.0F);
-                float ends = smooth(Math.min(u, 1.0F - u) * 9.0F);
-                float alpha = CrestFoamAppearance.alpha(amount, pattern) * trailing * ends * fade;
                 // Alpha carries every spatial fade, including for packs with flat particle colors.
-                if (x == 0 || x == TEXTURE_WIDTH - 1 || y == 0 || y == TEXTURE_HEIGHT - 1) alpha = 0.0F;
-                pixels[(oy + y + 1) * ATLAS_WIDTH + ox + x + 1] = ((int) (Math.min(1.0F, alpha) * 255.0F) << 24)
-                    | 0xFCFEFF;
+                float fades = rowFade * ENDS[x];
+                if (fades <= 0.0F || x == 0 || x == TEXTURE_WIDTH - 1 || y == 0 || y == TEXTURE_HEIGHT - 1) {
+                    TILE.put(CLEAR);
+                    continue;
+                }
+                float amount = simulation.amount(at);
+                // Crest's white foam is fully clear without foam, whatever the detail texture holds.
+                if (amount <= 0.0F) {
+                    TILE.put(CLEAR);
+                    continue;
+                }
+                float pattern = CrestFoamAppearance.sample(simulation.materialU(at), simulation.materialV(at));
+                float alpha = CrestFoamAppearance.alpha(amount, pattern) * TRAILING[y] * ENDS[x] * fade;
+                TILE.put(((int) (Math.min(1.0F, alpha) * 255.0F) << 24) | CLEAR);
             }
+            TILE.put(CLEAR);
         }
-        for (int x = 0; x < TILE_WIDTH; x++) {
-            pixels[oy * ATLAS_WIDTH + ox + x] = 0xFCFEFF;
-            pixels[(oy + TILE_HEIGHT - 1) * ATLAS_WIDTH + ox + x] = 0xFCFEFF;
-        }
-        for (int y = 1; y < TILE_HEIGHT - 1; y++) {
-            pixels[(oy + y) * ATLAS_WIDTH + ox] = 0xFCFEFF;
-            pixels[(oy + y) * ATLAS_WIDTH + ox + TILE_WIDTH - 1] = 0xFCFEFF;
-        }
+        for (int x = 0; x < TILE_WIDTH; x++) TILE.put(CLEAR);
+        TILE.flip();
+        GL11.glTexSubImage2D(
+            GL11.GL_TEXTURE_2D,
+            0,
+            tile % COLUMNS * TILE_WIDTH,
+            tile / COLUMNS * TILE_HEIGHT,
+            TILE_WIDTH,
+            TILE_HEIGHT,
+            GL12.GL_BGRA,
+            GL12.GL_UNSIGNED_INT_8_8_8_8_REV,
+            TILE);
     }
 
     static void uploadFoam(Minecraft mc) {
         if (used == 0) return;
-        TextureUtil.uploadTexture(
-            foamTexture.getGlTextureId(),
-            pixels,
-            ATLAS_WIDTH,
-            ((used + COLUMNS - 1) / COLUMNS) * TILE_HEIGHT);
         mc.getTextureManager()
             .bindTexture(FOAM_LOCATION);
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);

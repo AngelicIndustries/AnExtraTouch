@@ -529,24 +529,29 @@ public final class WaterWaveManager {
                 ? AngelicaShaderHelper.beginOverlayRendering()
                 : null;
             try {
+                for (Wave wave : waves) {
+                    wave.visible = wave.world == mc.theWorld && wave.isVisible(partialTicks);
+                }
                 if (overlayScope != null) {
                     CoastalWaveShaderMesh.beginFrame(mc);
                     for (Wave wave : waves) {
                         if (wave.world != mc.theWorld) continue;
                         if (wave.shaderMesh == null) wave.shaderMesh = new CoastalWaveShaderMesh(
                             (float) ((wave.x * 13.0D + wave.z * 7.0D) % 64.0D));
-                        wave.shaderMesh.prepare(
-                            wave.prevAge + (wave.age - wave.prevAge) * partialTicks,
-                            wave.reachedShore ? wave.prevShoreAge + (wave.shoreAge - wave.prevShoreAge) * partialTicks
-                                : 0.0F,
-                            wave.getAlpha(partialTicks),
-                            wave.width,
-                            wave.depth);
+                        float age = wave.prevAge + (wave.age - wave.prevAge) * partialTicks;
+                        float shoreAge = wave.reachedShore
+                            ? wave.prevShoreAge + (wave.shoreAge - wave.prevShoreAge) * partialTicks
+                            : 0.0F;
+                        // Waves out of view keep their foam simulation going, without a tile or geometry.
+                        if (wave.visible)
+                            wave.shaderMesh.prepare(age, shoreAge, wave.getAlpha(partialTicks), wave.width, wave.depth);
+                        else wave.shaderMesh
+                            .advance(age, shoreAge, wave.getAlpha(partialTicks), wave.width, wave.depth);
                     }
                     CoastalWaveShaderMesh.uploadFoam(mc);
                 }
                 for (Wave wave : waves) {
-                    if (wave.world != mc.theWorld) continue;
+                    if (!wave.visible) continue;
                     if (overlayScope != null) {
                         renderProceduralWave(wave, camX, camY, camZ, partialTicks);
                     } else {
@@ -882,6 +887,7 @@ public final class WaterWaveManager {
         boolean reachedShore;
         boolean playedSound;
         boolean dead;
+        boolean visible;
         CoastalWaveShaderMesh shaderMesh;
 
         void tick() {
@@ -936,6 +942,15 @@ public final class WaterWaveManager {
                 reachedShore = true;
                 shoreAge = 0;
             }
+        }
+
+        boolean isVisible(float partialTicks) {
+            double cx = prevX + (x - prevX) * partialTicks;
+            double cy = prevY + (y - prevY) * partialTicks;
+            double cz = prevZ + (z - prevZ) * partialTicks;
+            // Wide enough for the crest's swept tips and the shore spread.
+            double reach = Math.max(width, depth) * 1.2D;
+            return EffectView.isVisible(cx - reach, cy - 1.0D, cz - reach, cx + reach, cy + 1.0D, cz + reach);
         }
 
         double distanceToShore() {

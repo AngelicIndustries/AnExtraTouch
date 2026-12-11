@@ -53,8 +53,11 @@ final class CrestFoamAppearance {
         float vf = (float) v;
         float x = (uf - (float) Math.floor(uf)) * detailWidth;
         float y = (vf - (float) Math.floor(vf)) * detailHeight;
-        int ix = (int) x % detailWidth, iy = (int) y % detailHeight;
-        int nx = (ix + 1) % detailWidth, ny = (iy + 1) % detailHeight;
+        // The fractions are below one, so only rounding can reach the far edge. No division per sample.
+        int ix = (int) x, iy = (int) y;
+        if (ix >= detailWidth) ix -= detailWidth;
+        if (iy >= detailHeight) iy -= detailHeight;
+        int nx = ix + 1 == detailWidth ? 0 : ix + 1, ny = iy + 1 == detailHeight ? 0 : iy + 1;
         float fx = x - (int) x, fy = y - (int) y;
         float a = detailPixels[iy * detailWidth + ix] >> 16 & 255;
         float b = detailPixels[iy * detailWidth + nx] >> 16 & 255;

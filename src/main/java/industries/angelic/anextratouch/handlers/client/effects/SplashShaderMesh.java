@@ -53,7 +53,11 @@ public final class SplashShaderMesh {
         int width = image.getWidth();
         int height = image.getHeight();
         List<float[]> spans = new ArrayList<>();
+        // A run that covers the same columns as the one above it extends that quad downwards.
+        Map<Long, float[]> above = new HashMap<>();
+        Map<Long, float[]> row = new HashMap<>();
         for (int y = 0; y < height; y++) {
+            row.clear();
             int x = 0;
             while (x < width) {
                 if ((image.getRGB(x, y) >>> 24) <= 2) {
@@ -62,12 +66,26 @@ public final class SplashShaderMesh {
                 }
                 int start = x++;
                 while (x < width && (image.getRGB(x, y) >>> 24) > 2) x++;
-                spans.add(
-                    new float[] { start / (float) width, y / (float) height, x / (float) width,
-                        (y + 1) / (float) height });
+                long key = (long) start << 32 | x;
+                float[] span = above.get(key);
+                if (span != null) {
+                    span[3] = (y + 1) / (float) height;
+                } else {
+                    span = new float[] { start / (float) width, y / (float) height, x / (float) width,
+                        (y + 1) / (float) height };
+                    spans.add(span);
+                }
+                row.put(key, span);
             }
+            Map<Long, float[]> swap = above;
+            above = row;
+            row = swap;
         }
         return new SplashShaderMesh(spans);
+    }
+
+    int quads() {
+        return spans.size();
     }
 
     void render(Tessellator t, float x, float y, float z, float ux, float uy, float uz, float vx, float vy, float vz,

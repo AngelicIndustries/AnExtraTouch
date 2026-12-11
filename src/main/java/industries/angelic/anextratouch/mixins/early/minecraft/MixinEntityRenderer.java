@@ -22,6 +22,7 @@ import industries.angelic.anextratouch.Config;
 import industries.angelic.anextratouch.handlers.client.camera.CameraHandler;
 import industries.angelic.anextratouch.handlers.client.camera.DecoupledCameraHandler;
 import industries.angelic.anextratouch.handlers.client.effects.AngelicaShaderHelper;
+import industries.angelic.anextratouch.handlers.client.effects.EffectView;
 import industries.angelic.anextratouch.handlers.client.effects.WakeTrailManager;
 import industries.angelic.anextratouch.handlers.client.effects.WaterCascadeManager;
 import industries.angelic.anextratouch.handlers.client.effects.WaterRippleManager;
@@ -464,6 +465,7 @@ public abstract class MixinEntityRenderer {
         slice = @Slice(from = @At(value = "CONSTANT", args = "stringValue=water")))
     private void anextratouch$renderSurfaceEffectsBeforeWater(float partialTicks, long finishTimeNano,
         CallbackInfo ci) {
+        EffectView.begin(partialTicks);
         WaterSplashManager.INSTANCE.renderInWorldPass(partialTicks);
         WaterRippleManager.INSTANCE.renderInWorldPass(partialTicks);
         // The Angelica pipeline captures depth after its solid hands, inside sortAndRender.
@@ -479,6 +481,7 @@ public abstract class MixinEntityRenderer {
             shift = Shift.AFTER),
         slice = @Slice(from = @At(value = "CONSTANT", args = "stringValue=water")))
     private void anextratouch$renderWakesAfterWater(float partialTicks, long finishTimeNano, CallbackInfo ci) {
+        EffectView.begin(partialTicks);
         // Water-material wakes must share the real water depth, including their own depth writes.
         // Swapping to opaque depth here would let submerged wake surfaces overwrite visible water.
         boolean shaderWaterRendered = WakeTrailManager.INSTANCE.renderShaderWaterInWorldPass(partialTicks);

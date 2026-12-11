@@ -47,7 +47,7 @@ public final class WakeTrailManager {
     private static final int NODE_GRID = NODE_RES + 2;
     private static final int NODE_CELLS = NODE_GRID * NODE_GRID;
     private static final int MAX_AGE = 30;
-    private static final int MAX_NODES = 512;
+    private static final int MAX_NODES = 192;
     private static final int FLOOD_FILL_DISTANCE = 2;
     private static final int FLOOD_FILL_TICK_DELAY = 2;
     private static final float SURFACE_OFFSET = 0.014F;
@@ -55,6 +55,7 @@ public final class WakeTrailManager {
     private static final float SHADER_WAKE_MAX_SLOPE = 0.12F;
     private static final float SHADER_FOAM_DENSITY = 0.45F;
     private static final int RENDER_GRID = NODE_RES + 1;
+    private static final int BAND_COUNT = 9;
     private static final int RENDER_VERTEX_STRIDE = 5; // normal XYZ, foam density, wave activity
     private static final float INITIAL_STRENGTH = 20.0F;
     private static final float WAVE_PROPAGATION_FACTOR = 0.95F;
@@ -71,6 +72,17 @@ public final class WakeTrailManager {
     private static final int[][] WAKE_COLORS = new int[][] { { 0, 0, 0, 0 }, { 0x93, 0x99, 0xA6, 0x28 },
         { 0x9E, 0xA5, 0xB0, 0x64 }, { 0xC4, 0xCA, 0xD1, 0xB4 }, { 0, 0, 0, 0 }, { 0xC4, 0xCA, 0xD1, 0xB4 },
         { 0xFF, 0xFF, 0xFF, 0xFF }, { 0xC4, 0xCA, 0xD1, 0xB4 }, { 0x9E, 0xA5, 0xB0, 0x64 } };
+    // The color intervals are bounds on 1 / (1 + exp(-0.1 * wave)). As wave heights, banding needs no exp().
+    private static final double[] WAVE_BANDS = makeWaveBands();
+    // Besides the local player and what it rides, only the nearest few entities in range make wakes.
+    private static final double SOURCE_RANGE_SQ = 32.0D * 32.0D;
+    private static final int MAX_SOURCES = 16;
+    private static final double RENDER_DISTANCE_SQ = 64.0D * 64.0D;
+    // Shader water normals at full detail near the camera, then a half and a quarter of it.
+    private static final double FULL_DETAIL_DISTANCE_SQ = 16.0D * 16.0D;
+    private static final double HALF_DETAIL_DISTANCE_SQ = 32.0D * 32.0D;
+    private static final int FRAME_VERTEX_STRIDE = 4; // normal XYZ, wave activity
+    private static final int UNBAKED = Integer.MIN_VALUE;
 
     private final Long2ObjectOpenHashMap<WakeNode> nodes = new Long2ObjectOpenHashMap<WakeNode>();
     private final WeakHashMap<Entity, Tracker> trackers = new WeakHashMap<Entity, Tracker>();
@@ -79,7 +91,13 @@ public final class WakeTrailManager {
     // Reused for each node, including samples from neighboring nodes at shared edges.
     private final float[] renderSamples = new float[NODE_CELLS];
     private final float[] renderFades = new float[NODE_CELLS];
-    private final float[] renderVertices = new float[RENDER_GRID * RENDER_GRID * RENDER_VERTEX_STRIDE];
+    private final float[] frameVertices = new float[RENDER_GRID * RENDER_GRID * FRAME_VERTEX_STRIDE];
+    // A constant: INSTANCE is built before the static color table.
+    private final int[] bandAlphas = new int[BAND_COUNT];
+    private final Entity[] sources = new Entity[MAX_SOURCES];
+    private final double[] sourceDistances = new double[MAX_SOURCES];
+    private final int[] freeFoamSlots = new int[MAX_NODES];
+    private int freeFoamSlotCount;
 
     private enum WakeRenderPass {
         REGULAR,
@@ -96,11 +114,15 @@ public final class WakeTrailManager {
     };
     private int stampId;
     private int inputStamp;
+    private int tick;
+    private boolean priorityInput;
     private World rowingTrailWorld;
     private int rowingTrailY;
     private double rowingTrailVelocity;
 
-    private WakeTrailManager() {}
+    private WakeTrailManager() {
+        for (int slot = MAX_NODES - 1; slot >= 0; slot--) freeFoamSlots[freeFoamSlotCount++] = slot;
+    }
 
     @SubscribeEvent
     public void onClientTick(TickEvent.ClientTickEvent event) {
@@ -118,6 +140,7 @@ public final class WakeTrailManager {
             return;
         }
 
+        tick++;
         tickNodes(mc.theWorld);
         inputStamp = nextStampId();
         spawnEntityWakes(mc);
@@ -151,6 +174,7 @@ public final class WakeTrailManager {
         double camX = viewer.lastTickPosX + (viewer.posX - viewer.lastTickPosX) * partialTicks;
         double camY = viewer.lastTickPosY + (viewer.posY - viewer.lastTickPosY) * partialTicks;
         double camZ = viewer.lastTickPosZ + (viewer.posZ - viewer.lastTickPosZ) * partialTicks;
+        cullNodes(mc.theWorld, camX, camY, camZ);
 
         GL11.glPushAttrib(
             GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT
@@ -188,7 +212,7 @@ public final class WakeTrailManager {
                 : AngelicaShaderHelper.beginOverlayRendering();
             try {
                 if (shaderWaterRendered) {
-                    prepareFoamTexture(mc, partialTicks);
+                    updateFoamTiles(mc);
                     renderNodes(mc.theWorld, camX, camY, camZ, partialTicks, WakeRenderPass.FOAM, true);
                 }
                 WhiteTexture.bind(mc);
@@ -206,25 +230,43 @@ public final class WakeTrailManager {
         }
     }
 
-    private void prepareFoamTexture(Minecraft mc, float partialTicks) {
-        WakeFoamTexture.beginFrame(mc);
+    private void cullNodes(World world, double camX, double camY, double camZ) {
         ObjectIterator<Long2ObjectMap.Entry<WakeNode>> iterator = nodes.long2ObjectEntrySet()
             .fastIterator();
         while (iterator.hasNext()) {
             WakeNode node = iterator.next()
                 .getValue();
-            node.foamTile = -1;
-            if (node.world != mc.theWorld
-                || WetnessFluidHelper.getInteractableFluid(node.world, node.x, node.y, node.z) != FluidRegistry.WATER)
-                continue;
-            prepareRenderVertices(node, partialTicks);
-            node.foamTile = WakeFoamTexture.addTile(node.x, node.z, renderVertices, RENDER_GRID, RENDER_VERTEX_STRIDE);
+            double dx = node.x + 0.5D - camX;
+            double dy = node.surfaceY - camY;
+            double dz = node.z + 0.5D - camZ;
+            double distanceSq = dx * dx + dy * dy + dz * dz;
+            node.visible = node.world == world && distanceSq <= RENDER_DISTANCE_SQ
+                && EffectView
+                    .isVisible(node.x, node.surfaceY - 0.25D, node.z, node.x + 1, node.surfaceY + 0.25D, node.z + 1);
+            node.detailStep = distanceSq <= FULL_DETAIL_DISTANCE_SQ ? 1 : distanceSq <= HALF_DETAIL_DISTANCE_SQ ? 2 : 4;
         }
-        WakeFoamTexture.uploadAndBind(mc);
+    }
+
+    /** Rewrites a visible node's foam tile once per tick, when its simulation has moved on. */
+    private void updateFoamTiles(Minecraft mc) {
+        WakeFoamTexture.bind(mc);
+        if (ExperimentalWaterWakes.isActive()) return;
+        ObjectIterator<Long2ObjectMap.Entry<WakeNode>> iterator = nodes.long2ObjectEntrySet()
+            .fastIterator();
+        while (iterator.hasNext()) {
+            WakeNode node = iterator.next()
+                .getValue();
+            if (!node.visible || !node.water || node.foamTick == tick) continue;
+            bake(node);
+            node.foamShown = WakeFoamTexture
+                .writeTile(node.foamSlot, node.x, node.z, node.bakedCurrent, RENDER_GRID, RENDER_VERTEX_STRIDE);
+            node.foamTick = tick;
+        }
     }
 
     private void renderNodes(World world, double camX, double camY, double camZ, float partialTicks,
         WakeRenderPass pass, boolean shaderWaterRendered) {
+        boolean experimental = ExperimentalWaterWakes.isActive();
         WakeRenderBatch batch = new WakeRenderBatch(Tessellator.instance, pass);
         try {
             ObjectIterator<Long2ObjectMap.Entry<WakeNode>> iterator = nodes.long2ObjectEntrySet()
@@ -232,25 +274,20 @@ public final class WakeTrailManager {
             while (iterator.hasNext()) {
                 WakeNode node = iterator.next()
                     .getValue();
-                if (node.world != world) continue;
-                if (ExperimentalWaterWakes.isActive()
-                    && WetnessFluidHelper.getInteractableFluid(world, node.x, node.y, node.z) == FluidRegistry.WATER)
-                    continue;
-                boolean water = shaderWaterRendered
-                    ? WetnessFluidHelper.getInteractableFluid(world, node.x, node.y, node.z) == FluidRegistry.WATER
-                    : false;
-                if (pass == WakeRenderPass.REGULAR ? shaderWaterRendered && water : !water) continue;
-                if (pass == WakeRenderPass.FOAM && node.foamTile < 0) continue;
+                if (!node.visible || experimental && node.water) continue;
+                boolean water = shaderWaterRendered && node.water;
+                if (pass == WakeRenderPass.REGULAR ? water : !water) continue;
+                if (pass == WakeRenderPass.FOAM && (node.foamTick != tick || !node.foamShown)) continue;
                 if (pass != WakeRenderPass.REGULAR) {
-                    batch.setBrightness(world.getLightBrightnessForSkyBlocks(node.x, node.y + 1, node.z, 0));
-                    batch.waterTint = Blocks.water.colorMultiplier(world, node.x, node.y, node.z);
+                    batch.setBrightness(node.brightness);
+                    batch.waterTint = node.waterTint;
                 }
                 if (pass == WakeRenderPass.FOAM) {
                     batch.addFoamNode(
                         node.x - camX,
                         node.surfaceY + SURFACE_OFFSET + 0.001D - camY,
                         node.z - camZ,
-                        node.foamTile);
+                        node.foamSlot);
                 } else {
                     renderNode(batch, node, camX, camY, camZ, partialTicks);
                 }
@@ -281,6 +318,7 @@ public final class WakeTrailManager {
                 continue;
             }
 
+            node.refreshLookups();
             node.prepareTick();
         }
 
@@ -312,6 +350,10 @@ public final class WakeTrailManager {
     }
 
     private void spawnEntityWakes(Minecraft mc) {
+        Entity viewer = mc.renderViewEntity;
+        Entity player = mc.thePlayer;
+        Entity vehicle = player == null ? null : player.ridingEntity;
+        int count = 0;
         for (Object entry : mc.theWorld.loadedEntityList) {
             if (!(entry instanceof Entity)) {
                 continue;
@@ -325,7 +367,46 @@ public final class WakeTrailManager {
                 continue;
             }
 
-            updateEntityWake(mc.theWorld, entity);
+            if (entity == player || entity == vehicle) {
+                updateEntityWake(mc.theWorld, entity, true);
+                continue;
+            }
+            if (viewer == null) {
+                continue;
+            }
+
+            // Fish, squid and dropped items in a busy sea once made most of the wake work. Keep the nearest few.
+            double distanceSq = entity.getDistanceSqToEntity(viewer);
+            if (distanceSq > SOURCE_RANGE_SQ) {
+                continue;
+            }
+            if (count < MAX_SOURCES) {
+                sources[count] = entity;
+                sourceDistances[count++] = distanceSq;
+                continue;
+            }
+            int farthest = 0;
+            for (int i = 1; i < MAX_SOURCES; i++) {
+                if (sourceDistances[i] > sourceDistances[farthest]) farthest = i;
+            }
+            if (distanceSq < sourceDistances[farthest]) {
+                sources[farthest] = entity;
+                sourceDistances[farthest] = distanceSq;
+            }
+        }
+
+        for (int i = 0; i < count; i++) {
+            updateEntityWake(mc.theWorld, sources[i], false);
+            sources[i] = null;
+        }
+    }
+
+    private void updateEntityWake(World world, Entity entity, boolean priority) {
+        priorityInput = priority;
+        try {
+            updateEntityWake(world, entity);
+        } finally {
+            priorityInput = false;
         }
     }
 
@@ -345,6 +426,11 @@ public final class WakeTrailManager {
             tracker = new Tracker();
             trackers.put(entity, tracker);
         }
+        // An entity left out of the source budget for a while starts afresh instead of joining its old position.
+        if (tracker.lastTick != tick - 1) {
+            tracker.onSurface = false;
+        }
+        tracker.lastTick = tick;
 
         if (surfaceY < 0.0D || !isEntityOnSurface(entity, surfaceY)) {
             tracker.onSurface = false;
@@ -627,51 +713,128 @@ public final class WakeTrailManager {
             return;
         }
 
+        node.updateBands(tick);
+        for (int band = 0; band < BAND_COUNT; band++) {
+            int[] color = WAKE_COLORS[band];
+            float opacity = color[3] == 0xFF ? ageFade : ageFade * Config.waterWakeAlpha;
+            bandAlphas[band] = (int) (color[3] * opacity);
+        }
+
         double pixelSize = 1.0D / NODE_RES;
         double y = node.surfaceY + SURFACE_OFFSET - camY;
-
         for (int pixelZ = 0; pixelZ < NODE_RES; pixelZ++) {
             double z0 = node.z + pixelZ * pixelSize - camZ;
             double z1 = z0 + pixelSize;
-            for (int pixelX = 0; pixelX < NODE_RES; pixelX++) {
-                float wave = node.getWave(pixelX, pixelZ);
-                int color = sampleColor(wave, node.tintR, node.tintG, node.tintB, ageFade);
-                int alpha = color >>> 24;
-                if (alpha <= 2) {
-                    continue;
+            int row = pixelZ * NODE_RES;
+            int pixelX = 0;
+            while (pixelX < NODE_RES) {
+                // A run of equally banded pixels is one flat quad of one color.
+                int band = node.bands[row + pixelX];
+                int end = pixelX + 1;
+                while (end < NODE_RES && node.bands[row + end] == band) {
+                    end++;
                 }
-
-                double x0 = node.x + pixelX * pixelSize - camX;
-                double x1 = x0 + pixelSize;
-                batch.addQuad(x0, x1, y, z0, z1, color >> 16 & 0xFF, color >> 8 & 0xFF, color & 0xFF, alpha);
+                int alpha = bandAlphas[band];
+                if (alpha > 2) {
+                    int rgb = node.bandColors[band];
+                    batch.addQuad(
+                        node.x + pixelX * pixelSize - camX,
+                        node.x + end * pixelSize - camX,
+                        y,
+                        z0,
+                        z1,
+                        rgb >> 16 & 0xFF,
+                        rgb >> 8 & 0xFF,
+                        rgb & 0xFF,
+                        alpha);
+                }
+                pixelX = end;
             }
         }
     }
 
     private void renderSmoothNode(WakeRenderBatch batch, WakeNode node, double camX, double camY, double camZ,
         float partialTicks) {
-        prepareRenderVertices(node, partialTicks);
+        bake(node);
+        int step = node.detailStep;
+        int cells = NODE_RES / step;
+        int grid = cells + 1;
+        float[] previous = node.bakedPrevious;
+        float[] current = node.bakedCurrent;
+        // Blend last tick's and this tick's vertices once, at the detail this distance needs.
+        for (int z = 0; z < grid; z++) {
+            for (int x = 0; x < grid; x++) {
+                int from = (z * step * RENDER_GRID + x * step) * RENDER_VERTEX_STRIDE;
+                int to = (z * grid + x) * FRAME_VERTEX_STRIDE;
+                frameVertices[to] = lerp(previous[from], current[from], partialTicks);
+                frameVertices[to + 1] = lerp(previous[from + 1], current[from + 1], partialTicks);
+                frameVertices[to + 2] = lerp(previous[from + 2], current[from + 2], partialTicks);
+                frameVertices[to + 3] = lerp(previous[from + 4], current[from + 4], partialTicks);
+            }
+        }
         double y = node.surfaceY + SURFACE_OFFSET - camY;
-        double pixelSize = 1.0D / NODE_RES;
-        for (int z = 0; z < NODE_RES; z++) {
-            for (int x = 0; x < NODE_RES; x++) {
-                int a = (z * RENDER_GRID + x) * RENDER_VERTEX_STRIDE;
-                int b = a + RENDER_GRID * RENDER_VERTEX_STRIDE;
-                int c = b + RENDER_VERTEX_STRIDE;
-                int d = a + RENDER_VERTEX_STRIDE;
-                int channel = 4;
-                float activity = Math.max(
-                    Math.max(renderVertices[a + channel], renderVertices[b + channel]),
-                    Math.max(renderVertices[c + channel], renderVertices[d + channel]));
+        double cellSize = step / (double) NODE_RES;
+        for (int z = 0; z < cells; z++) {
+            for (int x = 0; x < cells; x++) {
+                int a = (z * grid + x) * FRAME_VERTEX_STRIDE;
+                int b = a + grid * FRAME_VERTEX_STRIDE;
+                int c = b + FRAME_VERTEX_STRIDE;
+                int d = a + FRAME_VERTEX_STRIDE;
+                float activity = step == 1
+                    ? Math.max(
+                        Math.max(frameVertices[a + 3], frameVertices[b + 3]),
+                        Math.max(frameVertices[c + 3], frameVertices[d + 3]))
+                    : coarseActivity(previous, current, partialTicks, x * step, z * step, step);
                 if (activity <= 0.35F) continue;
-                double x0 = node.x + x * pixelSize - camX;
-                double z0 = node.z + z * pixelSize - camZ;
-                batch.addSmoothQuad(x0, x0 + pixelSize, y, z0, z0 + pixelSize, x, z, renderVertices, a, b, c, d);
+                double x0 = node.x + x * cellSize - camX;
+                double z0 = node.z + z * cellSize - camZ;
+                batch.addSmoothQuad(
+                    x0,
+                    x0 + cellSize,
+                    y,
+                    z0,
+                    z0 + cellSize,
+                    x * step,
+                    z * step,
+                    step,
+                    frameVertices,
+                    a,
+                    b,
+                    c,
+                    d);
             }
         }
     }
 
-    private void prepareRenderVertices(WakeNode node, float partialTicks) {
+    /** The strongest activity under a coarse quad, so a ripple inside it still draws the quad. */
+    private static float coarseActivity(float[] previous, float[] current, float partialTicks, int startX, int startZ,
+        int step) {
+        float activity = 0.0F;
+        for (int z = startZ; z <= startZ + step; z++) {
+            for (int x = startX; x <= startX + step; x++) {
+                int index = (z * RENDER_GRID + x) * RENDER_VERTEX_STRIDE + 4;
+                activity = Math.max(activity, lerp(previous[index], current[index], partialTicks));
+            }
+        }
+        return activity;
+    }
+
+    /**
+     * Computes a node's shader-water vertices once per tick. Frames blend the last two, as the waves they come from
+     * only change on ticks.
+     */
+    private void bake(WakeNode node) {
+        if (node.bakedTick == tick) return;
+        boolean continuous = node.bakedTick == tick - 1;
+        float[] spare = node.bakedPrevious;
+        node.bakedPrevious = node.bakedCurrent;
+        node.bakedCurrent = spare;
+        computeVertices(node, node.bakedCurrent);
+        if (!continuous) System.arraycopy(node.bakedCurrent, 0, node.bakedPrevious, 0, node.bakedCurrent.length);
+        node.bakedTick = tick;
+    }
+
+    private void computeVertices(WakeNode node, float[] vertices) {
         for (int z = -1; z <= NODE_RES; z++) {
             for (int x = -1; x <= NODE_RES; x++) {
                 WakeNode source = node;
@@ -686,9 +849,8 @@ public final class WakeTrailManager {
                     }
                 }
                 int sample = (z + 1) * NODE_GRID + x + 1;
-                renderSamples[sample] = source.getRenderWave(sx & NODE_MASK, sz & NODE_MASK, partialTicks);
-                float age = source.prevAge + (source.age - source.prevAge) * partialTicks;
-                float progress = clamp(age / MAX_AGE, 0.0F, 1.0F);
+                renderSamples[sample] = source.getWave(sx & NODE_MASK, sz & NODE_MASK);
+                float progress = clamp(source.age / (float) MAX_AGE, 0.0F, 1.0F);
                 renderFades[sample] = 1.0F - progress * progress;
             }
         }
@@ -726,16 +888,16 @@ public final class WakeTrailManager {
                 nz *= slopeScale;
                 float inverseLength = 1.0F / (float) Math.sqrt(nx * nx + 1.0F + nz * nz);
                 int vertex = (z * RENDER_GRID + x) * RENDER_VERTEX_STRIDE;
-                renderVertices[vertex] = nx * inverseLength;
-                renderVertices[vertex + 1] = inverseLength;
-                renderVertices[vertex + 2] = nz * inverseLength;
+                vertices[vertex] = nx * inverseLength;
+                vertices[vertex + 1] = inverseLength;
+                vertices[vertex + 2] = nz * inverseLength;
                 // Match the stock wake's white band, not every steep or high part of the water.
                 // Apply each sample's age before averaging so foam also joins across tile boundaries.
-                renderVertices[vertex
+                vertices[vertex
                     + 3] = (sampleFoamDensity(a) * renderFades[sample] + sampleFoamDensity(b) * renderFades[sample + 1]
                         + sampleFoamDensity(c) * renderFades[sample + NODE_GRID]
                         + sampleFoamDensity(d) * renderFades[sample + NODE_GRID + 1]) * 0.25F * coverage;
-                renderVertices[vertex + 4] = activity * fade;
+                vertices[vertex + 4] = activity * fade;
             }
         }
     }
@@ -753,28 +915,34 @@ public final class WakeTrailManager {
         return SHADER_FOAM_DENSITY * enter * enter * (3.0F - 2.0F * enter) * leave * leave * (3.0F - 2.0F * leave);
     }
 
-    private static int sampleColor(float wave, float tintR, float tintG, float tintB, float ageFade) {
-        double clampedRange = 1.0D / (1.0D + Math.exp(-0.1D * wave));
-        int index = COLOR_INTERVALS.length;
-        for (int i = 0; i < COLOR_INTERVALS.length; i++) {
-            if (clampedRange < COLOR_INTERVALS[i]) {
-                index = i;
-                break;
+    private static double[] makeWaveBands() {
+        double[] bands = new double[COLOR_INTERVALS.length];
+        for (int i = 0; i < bands.length; i++) {
+            bands[i] = -10.0D * Math.log(1.0D / COLOR_INTERVALS[i] - 1.0D);
+        }
+        return bands;
+    }
+
+    private static int bandOf(float wave) {
+        for (int i = 0; i < WAVE_BANDS.length; i++) {
+            if (wave < WAVE_BANDS[i]) {
+                return i;
             }
         }
+        return WAVE_BANDS.length;
+    }
 
-        int[] color = WAKE_COLORS[index];
-        if (color[3] == 0) {
-            return 0;
-        }
-
+    private static int bandColor(int band, float tintR, float tintG, float tintB) {
+        int[] color = WAKE_COLORS[band];
         double srcA = Math.pow(color[3] / 255.0D, 5.0D);
         int r = (int) (color[0] * srcA + tintR * 255.0F * (1.0D - srcA));
         int g = (int) (color[1] * srcA + tintG * 255.0F * (1.0D - srcA));
         int b = (int) (color[2] * srcA + tintB * 255.0F * (1.0D - srcA));
-        float opacity = color[3] == 0xFF ? ageFade : ageFade * Config.waterWakeAlpha;
-        int a = (int) (color[3] * opacity);
-        return a << 24 | r << 16 | g << 8 | b;
+        return r << 16 | g << 8 | b;
+    }
+
+    private static float lerp(float from, float to, float t) {
+        return from + (to - from) * t;
     }
 
     private void stampLine(World world, int x1, int z1, int x2, int z2, int y, float waveStrength, double velocity,
@@ -854,11 +1022,17 @@ public final class WakeTrailManager {
             return node;
         }
 
+        // When full, only the local player's own wake pushes out the oldest nodes. Everything else waits for room.
+        boolean full = nodes.size() >= MAX_NODES;
+        if (full && !priorityInput) {
+            return null;
+        }
+
         if (!isValidNodePos(world, x, y, z)) {
             return null;
         }
 
-        if (nodes.size() >= MAX_NODES) {
+        if (full) {
             removeOldestNode();
         }
 
@@ -873,11 +1047,19 @@ public final class WakeTrailManager {
             node = new WakeNode();
         }
         node.reset(world, x, y, z, floodLevel);
+        node.foamSlot = freeFoamSlotCount > 0 ? freeFoamSlots[--freeFoamSlotCount] : -1;
         return node;
     }
 
     private void releaseNode(WakeNode node) {
-        if (node == null || nodePool.size() >= MAX_NODES) {
+        if (node == null) {
+            return;
+        }
+        if (node.foamSlot >= 0) {
+            freeFoamSlots[freeFoamSlotCount++] = node.foamSlot;
+            node.foamSlot = -1;
+        }
+        if (nodePool.size() >= MAX_NODES) {
             return;
         }
 
@@ -931,6 +1113,7 @@ public final class WakeTrailManager {
         double prevY;
         double prevZ;
         boolean onSurface;
+        int lastTick = UNBAKED;
         final SwimBobTracker swimBob = new SwimBobTracker();
     }
 
@@ -955,13 +1138,13 @@ public final class WakeTrailManager {
             tessellator.setBrightness(brightness);
         }
 
-        void addSmoothQuad(double x0, double x1, double y, double z0, double z1, int pixelX, int pixelZ,
+        void addSmoothQuad(double x0, double x1, double y, double z0, double z1, int pixelX, int pixelZ, int pixels,
             float[] vertices, int a, int b, int c, int d) {
             if (quads >= MAX_WAKE_RENDER_BATCH_QUADS) flush();
             double u0 = waterIcon.getInterpolatedU(pixelX);
-            double u1 = waterIcon.getInterpolatedU(pixelX + 1);
+            double u1 = waterIcon.getInterpolatedU(pixelX + pixels);
             double v0 = waterIcon.getInterpolatedV(pixelZ);
-            double v1 = waterIcon.getInterpolatedV(pixelZ + 1);
+            double v1 = waterIcon.getInterpolatedV(pixelZ + pixels);
             smoothVertex(x0, y, z0, u0, v0, vertices, a);
             smoothVertex(x0, y, z1, u0, v1, vertices, b);
             smoothVertex(x1, y, z1, u1, v1, vertices, c);
@@ -1024,7 +1207,11 @@ public final class WakeTrailManager {
 
         final float[][] u = new float[][] { new float[NODE_CELLS], new float[NODE_CELLS], new float[NODE_CELLS] };
         final float[] initialValues = new float[NODE_CELLS];
-        final float[] previousRenderWave = new float[NODE_CELLS];
+        // Shader-water vertices of the last two ticks, and the regular wake's color band per pixel.
+        float[] bakedPrevious = new float[RENDER_GRID * RENDER_GRID * RENDER_VERTEX_STRIDE];
+        float[] bakedCurrent = new float[RENDER_GRID * RENDER_GRID * RENDER_VERTEX_STRIDE];
+        final byte[] bands = new byte[NODE_RES * NODE_RES];
+        final int[] bandColors = new int[BAND_COUNT];
         World world;
         int x;
         int y;
@@ -1038,7 +1225,17 @@ public final class WakeTrailManager {
         int age;
         int prevAge;
         int inputStamp;
-        int foamTile = -1;
+        int bakedTick = UNBAKED;
+        int bandTick = UNBAKED;
+        int foamTick = UNBAKED;
+        int foamSlot = -1;
+        boolean foamShown;
+        // Looked up once a tick, not by every pass of every frame.
+        boolean water;
+        int brightness;
+        int waterTint;
+        boolean visible;
+        int detailStep = 1;
 
         void reset(World world, int x, int y, int z, int floodLevel) {
             this.world = world;
@@ -1051,11 +1248,36 @@ public final class WakeTrailManager {
             this.tintR = tint[0];
             this.tintG = tint[1];
             this.tintB = tint[2];
+            for (int band = 0; band < BAND_COUNT; band++) {
+                bandColors[band] = bandColor(band, tintR, tintG, tintB);
+            }
+            this.waterTint = Blocks.water.colorMultiplier(world, x, y, z);
+            refreshLookups();
             this.floodLevel = floodLevel;
             this.age = 0;
             this.prevAge = 0;
             this.inputStamp = 0;
+            this.bakedTick = UNBAKED;
+            this.bandTick = UNBAKED;
+            this.foamTick = UNBAKED;
+            this.foamShown = false;
+            this.visible = false;
             clearAll();
+        }
+
+        void refreshLookups() {
+            water = WetnessFluidHelper.getInteractableFluid(world, x, y, z) == FluidRegistry.WATER;
+            brightness = world.getLightBrightnessForSkyBlocks(x, y + 1, z, 0);
+        }
+
+        void updateBands(int tick) {
+            if (bandTick == tick) return;
+            for (int z = 0; z < NODE_RES; z++) {
+                for (int x = 0; x < NODE_RES; x++) {
+                    bands[z * NODE_RES + x] = (byte) bandOf(getWave(x, z));
+                }
+            }
+            bandTick = tick;
         }
 
         void release() {
@@ -1089,7 +1311,6 @@ public final class WakeTrailManager {
         }
 
         void clearAll() {
-            Arrays.fill(previousRenderWave, 0.0F);
             for (int i = 0; i < u.length; i++) {
                 Arrays.fill(u[i], 0.0F);
             }
@@ -1101,10 +1322,6 @@ public final class WakeTrailManager {
         }
 
         void prepareTick() {
-            // Snapshot the display before staging this tick's impulses for all nodes.
-            for (int i = 0; i < NODE_CELLS; i++) {
-                previousRenderWave[i] = (u[0][i] + u[1][i] + u[2][i]) / 3.0F;
-            }
             float[] current = u[0];
             float[] previous = u[1];
             float[] older = u[2];
@@ -1163,11 +1380,6 @@ public final class WakeTrailManager {
         float getWave(int x, int z) {
             int index = index(x + 1, z + 1);
             return (u[0][index] + u[1][index] + u[2][index]) / 3.0F;
-        }
-
-        float getRenderWave(int x, int z, float partialTicks) {
-            float previous = previousRenderWave[index(x + 1, z + 1)];
-            return previous + (getWave(x, z) - previous) * partialTicks;
         }
 
         private static int index(int x, int z) {

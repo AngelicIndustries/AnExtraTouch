@@ -25,6 +25,10 @@ final class CrestFoamSimulation {
     private float[][] previous = new float[3][WIDTH * HEIGHT];
     private float[][] next = new float[3][WIDTH * HEIGHT];
     private final float seed;
+    private final float[] lip = new float[WIDTH];
+    private final float[] sharpness = new float[WIDTH];
+    private final float[] flowX = new float[WIDTH];
+    private final float[] flowY = new float[WIDTH];
     private int simulatedTick = -1;
     private float blend;
     private float cellU;
@@ -62,31 +66,46 @@ final class CrestFoamSimulation {
         for (int x = 0; x < WIDTH; x++) {
             float u = x / (float) (WIDTH - 1);
             float surge = (float) Math.sin(u * 14.0F - time * 2.0F + seed);
-            float lip = 14.0F + 2.5F * (float) Math.sin(u * 9.0F + time * 1.2F + seed);
-            float sharpness = 1.15F + 0.4F * surge + 0.2F * (float) Math.sin(u * 31.0F + time * 3.0F + seed);
-            float flowX = (float) Math.sin(u * 12.0F - time * 0.8F + seed) * (8.0F + wash * 6.0F);
-            float flowY = 36.0F + surge * 8.0F + wash * 16.0F;
-            for (int y = 0; y < HEIGHT; y++) {
+            lip[x] = 14.0F + 2.5F * (float) Math.sin(u * 9.0F + time * 1.2F + seed);
+            sharpness[x] = 1.15F + 0.4F * surge + 0.2F * (float) Math.sin(u * 31.0F + time * 3.0F + seed);
+            flowX[x] = (float) Math.sin(u * 12.0F - time * 0.8F + seed) * (8.0F + wash * 6.0F);
+            flowY[x] = 36.0F + surge * 8.0F + wash * 16.0F;
+        }
+        float[] amounts = current[AMOUNT], materialU = current[MATERIAL_U], materialV = current[MATERIAL_V];
+        // Rows outermost: the arrays are row-major, and walking them down columns missed the cache on every cell.
+        for (int y = 0; y < HEIGHT; y++) {
+            float across = 0.5F + y / (float) (HEIGHT - 1);
+            for (int x = 0; x < WIDTH; x++) {
                 int at = y * WIDTH + x;
-                float sx = x - DT * flowX * (0.5F + y / (float) (HEIGHT - 1));
-                float sy = y - DT * flowY;
+                float sx = x - DT * flowX[x] * across;
+                float sy = y - DT * flowY[x];
+                float inflowU = sx * cellU + seed;
+                float inflowV = (sy - (time / DT - 1.0F) * 2.0F) * cellV + seed * 0.37F;
                 // Crest: backtrace the previous foam by flow, then dissipate accumulated foam.
-                float amount = sample(current[AMOUNT], sx, sy, 0.0F) * Math.max(0.0F, 1.0F - FADE_RATE * DT);
+                // Coordinates enter at the upstream boundary and follow the same flow as the foam.
+                // There is no independent, scrolling detail layer in the display pass.
+                float amount;
+                if (sx < 0.0F || sy < 0.0F || sx >= WIDTH - 1 || sy >= HEIGHT - 1) {
+                    amount = 0.0F;
+                    next[MATERIAL_U][at] = inflowU;
+                    next[MATERIAL_V][at] = inflowV;
+                } else {
+                    int ix = (int) sx, iy = (int) sy;
+                    float fx = sx - ix, fy = sy - iy;
+                    int from = iy * WIDTH + ix;
+                    amount = bilinear(amounts, from, fx, fy);
+                    next[MATERIAL_U][at] = bilinear(materialU, from, fx, fy);
+                    next[MATERIAL_V][at] = bilinear(materialV, from, fx, fy);
+                }
+                amount *= Math.max(0.0F, 1.0F - FADE_RATE * DT);
 
                 // The longitudinal displacement is -sharpness * q * exp(-q*q/2).
                 // Its Jacobian determinant drops below one as the breaking lip compresses.
                 // Transverse displacement is zero, so the 2D determinant reduces to this derivative.
-                float q = Math.abs((y - lip) / 5.0F);
-                float determinant = 1.0F - sharpness * compression(q);
+                float q = Math.abs((y - lip[x]) / 5.0F);
+                float determinant = 1.0F - sharpness[x] * compression(q);
                 amount += 5.0F * DT * WAVE_STRENGTH * saturate(WAVE_COVERAGE - determinant) * breaking;
                 next[AMOUNT][at] = saturate(amount);
-
-                // Coordinates enter at the upstream boundary and follow the same flow as the foam.
-                // There is no independent, scrolling detail layer in the display pass.
-                float inflowU = sx * cellU + seed;
-                float inflowV = (sy - (time / DT - 1.0F) * 2.0F) * cellV + seed * 0.37F;
-                next[MATERIAL_U][at] = sample(current[MATERIAL_U], sx, sy, inflowU);
-                next[MATERIAL_V][at] = sample(current[MATERIAL_V], sx, sy, inflowV);
             }
         }
         float[][] spare = previous;
@@ -117,11 +136,7 @@ final class CrestFoamSimulation {
         return smooth((texture - blackPoint) / FOAM_FEATHER);
     }
 
-    private static float sample(float[] field, float x, float y, float outside) {
-        if (x < 0.0F || y < 0.0F || x >= WIDTH - 1 || y >= HEIGHT - 1) return outside;
-        int ix = (int) x, iy = (int) y;
-        float fx = x - ix, fy = y - iy;
-        int at = iy * WIDTH + ix;
+    private static float bilinear(float[] field, int at, float fx, float fy) {
         return (field[at] * (1.0F - fx) + field[at + 1] * fx) * (1.0F - fy)
             + (field[at + WIDTH] * (1.0F - fx) + field[at + WIDTH + 1] * fx) * fy;
     }

@@ -2,6 +2,7 @@ package industries.angelic.anextratouch.handlers.client.effects;
 
 import java.nio.ByteBuffer;
 import java.nio.FloatBuffer;
+import java.nio.ShortBuffer;
 import java.util.WeakHashMap;
 
 import net.minecraft.block.material.Material;
@@ -37,8 +38,9 @@ public final class ExperimentalWaterWakes {
     private final WeakHashMap<Entity, Motion> motions = new WeakHashMap<Entity, Motion>();
     private World world;
     private RippleField field;
-    private FloatBuffer pixels;
+    private ShortBuffer pixels;
     private ByteBuffer upload;
+    private final int[] region = new int[4];
     private int texture;
     private int textureSize;
     private int quality = -1;
@@ -80,8 +82,8 @@ public final class ExperimentalWaterWakes {
             world = mc.theWorld;
             quality = Config.experimentalWaterWakeQuality;
             field = new RippleField(quality, x, z);
-            upload = BufferUtils.createByteBuffer(field.size * field.size * 16);
-            pixels = upload.asFloatBuffer();
+            upload = BufferUtils.createByteBuffer(field.size * field.size * 8);
+            pixels = upload.asShortBuffer();
         }
         field.moveTo(x, z);
         // A bounded rolling refresh also detects edited banks. Never requests unloaded chunks.
@@ -100,7 +102,7 @@ public final class ExperimentalWaterWakes {
             if (object instanceof Entity && object != mc.thePlayer && sample((Entity) object)) budget--;
         }
         if (field.isActive()) {
-            for (int i = 0; i < 3; i++) field.step();
+            for (int i = 0; i < RippleField.STEPS_PER_TICK; i++) field.step();
         }
         dirty |= fresh || wasActive || field.isActive();
     }
@@ -246,11 +248,34 @@ public final class ExperimentalWaterWakes {
                     GL11.GL_FLOAT,
                     (FloatBuffer) null);
                 textureSize = size;
+                if (field != null) field.markAllDirty();
             }
-            ByteBuffer data = upload;
-            if (field == null) data = BufferUtils.createByteBuffer(16);
-            else field.writeTexture(pixels);
-            GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, size, size, GL11.GL_RGBA, GL11.GL_FLOAT, data);
+            if (field == null) {
+                GL11.glTexSubImage2D(
+                    GL11.GL_TEXTURE_2D,
+                    0,
+                    0,
+                    0,
+                    1,
+                    1,
+                    GL11.GL_RGBA,
+                    GL11.GL_FLOAT,
+                    BufferUtils.createByteBuffer(16));
+            } else if (field.writeTexture(pixels, region)) {
+                // Only the texels that changed, as half floats: the texture stores half floats anyway.
+                upload.clear();
+                upload.limit(region[2] * region[3] * 8);
+                GL11.glTexSubImage2D(
+                    GL11.GL_TEXTURE_2D,
+                    0,
+                    region[0],
+                    region[1],
+                    region[2],
+                    region[3],
+                    GL11.GL_RGBA,
+                    GL30.GL_HALF_FLOAT,
+                    upload);
+            }
             dirty = false;
             return texture;
         } finally {
