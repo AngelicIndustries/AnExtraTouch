@@ -14,7 +14,10 @@ public class MixinLoadingScreenRenderer {
 
     @ModifyConstant(method = "resetProgresAndWorkingMessage", constant = @Constant(intValue = -1))
     private int resetProgresAndWorkingMessage(int constant) {
-        return Config.loadingProgressBarEnabled ? AnExtraTouch.vic.chunkLoadingProgress : -1;
+        // vic is null if FML stopped before preInit (e.g. a missing dependency), while other mods
+        // like Angelica still drive the loading screen.
+        if (!Config.loadingProgressBarEnabled || AnExtraTouch.vic == null) return -1;
+        return AnExtraTouch.vic.chunkLoadingProgress;
     }
 
 }
