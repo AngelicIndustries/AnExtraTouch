@@ -101,6 +101,7 @@ public class WaterSplashManager {
     private final List<Splash> splashes = new ArrayList<Splash>();
     private final List<Ring> rings = new ArrayList<Ring>();
     private final List<Emitter> emitters = new ArrayList<Emitter>();
+    private final List<SimulatedSplash> simulated = new ArrayList<SimulatedSplash>();
     private boolean texturesPreloaded;
 
     public void spawnEmitter(World world, double x, double y, double z, float width, float speed) {
@@ -113,13 +114,18 @@ public class WaterSplashManager {
         if (!own) {
             Entity viewer = Minecraft.getMinecraft().renderViewEntity;
             if (viewer != null && viewer.getDistanceSq(x, y, z) > SPAWN_RANGE_SQ) return;
-            if (emitters.size() >= MAX_EMITTERS) return;
+            if (emitters.size() + simulated.size() >= MAX_EMITTERS) return;
         }
 
         speed = Math.min(SPEED_CAP, speed);
         float height = (speed / 2f + width / 3f);
         float[] rgb = sampleSplashFluidColor(world, x, y, z);
         boolean lava = isLavaSplash(world, x, y, z);
+        // Lava is too thick to splash like this; it keeps the sprite splash.
+        if (Config.experimentalRealisticSplashes && !lava) {
+            simulated.add(new SimulatedSplash(world, x, y, z, width, speed, rgb));
+            return;
+        }
 
         spawnSplash(world, x, y, z, width, height, false, rgb, lava);
         spawnSplash(world, x, y, z, width, height, true, rgb, lava);
@@ -223,6 +229,7 @@ public class WaterSplashManager {
             splashes.clear();
             rings.clear();
             emitters.clear();
+            simulated.clear();
             return;
         }
 
@@ -230,7 +237,16 @@ public class WaterSplashManager {
             splashes.clear();
             rings.clear();
             emitters.clear();
+            simulated.clear();
             return;
+        }
+
+        Iterator<SimulatedSplash> ci = simulated.iterator();
+        while (ci.hasNext()) {
+            SimulatedSplash c = ci.next();
+            if (c.world != mc.theWorld || !c.tick() || !isSplashFluid(c.world, c.x, c.y, c.z)) {
+                ci.remove();
+            }
         }
 
         Iterator<Emitter> ei = emitters.iterator();
@@ -415,6 +431,65 @@ public class WaterSplashManager {
             }
 
         } finally {
+            mc.entityRenderer.disableLightmap((double) partialTicks);
+            GL11.glDepthMask(true);
+            GL11.glPopAttrib();
+            mc.getTextureManager()
+                .bindTexture(TextureMap.locationBlocksTexture);
+        }
+    }
+
+    /**
+     * Simulated splashes draw after the water surface, like wakes: its depth hides only what lies below it, and the
+     * water cannot cover them.
+     */
+    public void renderSimulatedInWorldPass(float partialTicks) {
+        if (!Config.waterSplashEnabled || simulated.isEmpty()) return;
+        Minecraft mc = Minecraft.getMinecraft();
+        Entity viewer = mc.renderViewEntity;
+        if (viewer == null || mc.theWorld == null) return;
+
+        double camX = viewer.lastTickPosX + (viewer.posX - viewer.lastTickPosX) * partialTicks;
+        double camY = viewer.lastTickPosY + (viewer.posY - viewer.lastTickPosY) * partialTicks;
+        double camZ = viewer.lastTickPosZ + (viewer.posZ - viewer.lastTickPosZ) * partialTicks;
+
+        int drawn = 0;
+        for (SimulatedSplash c : simulated) {
+            double reach = c.halfSize();
+            c.visible = c.world == mc.theWorld && distanceSq(c.x, c.y, c.z, camX, camY, camZ) <= RENDER_DISTANCE_SQ
+                && EffectView.isVisible(c.x - reach, c.y - 0.2D, c.z - reach, c.x + reach, c.y + c.size, c.z + reach);
+            if (c.visible) drawn++;
+        }
+        if (drawn == 0) return;
+
+        GL11.glPushAttrib(
+            GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT
+                | GL11.GL_DEPTH_BUFFER_BIT
+                | GL11.GL_LIGHTING_BIT
+                | GL11.GL_CURRENT_BIT);
+        boolean shaderPack = Config.waterSplashShaderWater && AngelicaShaderHelper.isShaderPackInUse();
+        AngelicaShaderHelper.WaterRenderScope scope = null;
+        try {
+            GL11.glEnable(GL11.GL_BLEND);
+            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+            GL11.glDisable(GL11.GL_LIGHTING);
+            GL11.glDisable(GL11.GL_CULL_FACE);
+            GL11.glEnable(GL11.GL_ALPHA_TEST);
+            GL11.glAlphaFunc(GL11.GL_GREATER, 0.004f);
+            GL11.glDepthMask(false);
+            mc.entityRenderer.enableLightmap((double) partialTicks);
+            mc.getTextureManager()
+                .bindTexture(SimulatedSplash.TEXTURE);
+            // A pack's water material drew splashes as dark glass; as an overlay they keep their own colour.
+            if (shaderPack) scope = AngelicaShaderHelper.beginOverlayRendering();
+            Tessellator t = Tessellator.instance;
+            t.startDrawingQuads();
+            for (SimulatedSplash c : simulated) {
+                if (c.visible) c.render(t, camX, camY, camZ, partialTicks);
+            }
+            t.draw();
+        } finally {
+            if (scope != null) scope.close();
             mc.entityRenderer.disableLightmap((double) partialTicks);
             GL11.glDepthMask(true);
             GL11.glPopAttrib();

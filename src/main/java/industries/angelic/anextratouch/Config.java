@@ -153,6 +153,7 @@ public class Config {
     // water splash
     public static boolean waterSplashEnabled = true;
     public static boolean waterSplashShaderWater = true;
+    public static boolean experimentalRealisticSplashes = false;
     public static int waterSplashFallbackColor = 0x3F76E4;
     public static String[] waterSplashEntityBlacklist = { "EntityXPOrb" };
     public static boolean waterCascadeEnabled = true;
@@ -755,6 +756,11 @@ public class Config {
                 Categories.waterSplash,
                 waterSplashShaderWater,
                 "Experimental: use the active Angelica shader's water shading for water entry splashes. Disable to keep regular AET rendering. Appearance and opacity depend on the shader pack. Lava and other fluids keep regular rendering.");
+            experimentalRealisticSplashes = config.getBoolean(
+                "experimentalRealisticSplashes",
+                Categories.waterSplash,
+                experimentalRealisticSplashes,
+                "Experimental: water entries play a simulated splash, a crown and then a jet that breaks into spray, instead of the square sprite splash. Lava keeps the sprite splash.");
             waterSplashEntityBlacklist = config.getStringList(
                 "waterSplashEntityBlacklist",
                 Categories.waterSplash,

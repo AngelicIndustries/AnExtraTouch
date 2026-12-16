@@ -84,7 +84,7 @@ public final class AngelicaShaderHelper {
         }
     }
 
-    static boolean isShaderPackInUse() {
+    public static boolean isShaderPackInUse() {
         if (!isAngelicaLoaded()) {
             return false;
         }

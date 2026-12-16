@@ -485,12 +485,26 @@ public abstract class MixinEntityRenderer {
         // Water-material wakes must share the real water depth, including their own depth writes.
         // Swapping to opaque depth here would let submerged wake surfaces overwrite visible water.
         boolean shaderWaterRendered = WakeTrailManager.INSTANCE.renderShaderWaterInWorldPass(partialTicks);
+        if (AngelicaShaderHelper.isShaderPackInUse()) {
+            WaterSplashManager.INSTANCE.renderSimulatedInWorldPass(partialTicks);
+        }
         AngelicaShaderHelper.WaterRenderScope depth = AngelicaShaderHelper.beginSurfaceDepth();
         try {
             WaterWaveManager.INSTANCE.renderInWorldPass(partialTicks);
             WakeTrailManager.INSTANCE.renderInWorldPass(partialTicks, shaderWaterRendered);
         } finally {
             if (depth != null) depth.close();
+        }
+    }
+
+    /**
+     * Without a shader pack, splashes wait for the weather: fancy graphics draw water twice, its depth and then its
+     * colour, and splashes drawn between the two would be covered by it. All water is drawn by the weather.
+     */
+    @Inject(method = "renderRainSnow", at = @At("HEAD"))
+    private void anextratouch$renderSplashesBeforeWeather(float partialTicks, CallbackInfo ci) {
+        if (!AngelicaShaderHelper.isShaderPackInUse()) {
+            WaterSplashManager.INSTANCE.renderSimulatedInWorldPass(partialTicks);
         }
     }
 

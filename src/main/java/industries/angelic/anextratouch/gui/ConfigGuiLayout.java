@@ -117,6 +117,7 @@ final class ConfigGuiLayout {
                     "water_splash",
                     "waterSplashEnabled",
                     "waterSplashShaderWater",
+                    "experimentalRealisticSplashes",
                     "waterSplashEntityBlacklist",
                     "waterSplashFallbackColor"),
                 section(
