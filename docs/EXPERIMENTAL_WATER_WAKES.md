@@ -9,7 +9,7 @@ In Water Splash / Surface Trails:
 - `experimentalWaterWakes`: off by default. Enable, then reload the shader pack.
   Reload after disabling it too, to remove the injected code completely.
 - `experimentalWaterWakeQuality`: integer samples per block, from 4 to 16,
-  default 6. Every integer is supported. The texture width is 32 times this value:
+  default 4. Every integer is supported. The texture width is 32 times this value:
   4 = 128, 6 = 192, 7 = 224, 8 = 256, 12 = 384, 16 = 512. Changes apply live and
   reset the field. The old 0/1/2 presets migrate to 4/6/8 automatically.
 - `experimentalWaterWakeStrength`: 0 to 3, default 1. Try 2, then 3 for more
@@ -18,10 +18,11 @@ In Water Splash / Surface Trails:
 
 All resolutions cover the same 32 x 32 blocks, centered on the render-view entity.
 Higher densities retain smaller ripples; CPU work, memory and upload bandwidth
-grow approximately with density squared. A density of 12 uses four times as many
-cells as the default 6. Use strength, not quality, to increase visibility. The
-simulation runs three fixed steps per 20 Hz game tick; the shader interpolates the two tick states. One RGBA16F texture
-is uploaded only when the field changes, at most once per game tick. Sampling
+grow approximately with density squared. A density of 8 uses four times as many
+cells as the default 4. Use strength, not quality, to increase visibility. The
+simulation runs two fixed steps per 20 Hz game tick, and only over the region that
+moves; the shader interpolates the two tick states. Only the texels that changed are
+uploaded to the RGBA16F texture, as half floats, at most once per game tick. Sampling
 cost is five texture reads for nearby, upward-facing water, with early exits for
 inactive fields, distant water, other materials and other water levels.
 
