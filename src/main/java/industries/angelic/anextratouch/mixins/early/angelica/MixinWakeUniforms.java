@@ -17,5 +17,6 @@ public abstract class MixinWakeUniforms {
     @Inject(method = "buildUniforms", at = @At("HEAD"))
     private void anextratouch$wakeUniforms(CallbackInfoReturnable<ProgramUniforms> cir) {
         if (Config.experimentalWaterWakes) AngelicaWakeBindings.uniforms((UniformHolder) this);
+        if (Config.experimentalRainRipples) AngelicaWakeBindings.rainUniforms((UniformHolder) this);
     }
 }

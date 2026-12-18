@@ -165,6 +165,7 @@ public class Config {
     public static boolean chestBubblesEnabled = true;
     public static boolean soulSandChestBubblesEnabled = true;
     public static boolean rainRipplesEnabled = true;
+    public static boolean experimentalRainRipples = false;
     public static boolean waterDripRipplesEnabled = true;
     public static float waterRippleAlpha = 0.8f;
     public static float rainRippleDensity = 1.0f;
@@ -760,7 +761,7 @@ public class Config {
                 "experimentalRealisticSplashes",
                 Categories.waterSplash,
                 experimentalRealisticSplashes,
-                "Experimental: water entries play a simulated splash, a crown and then a jet that breaks into spray, instead of the square sprite splash. Lava keeps the sprite splash.");
+                "Draw a 3D splash with a rising rim, spray and spreading ripples when an entity enters water. Lava keeps the sprite splash.");
             waterSplashEntityBlacklist = config.getStringList(
                 "waterSplashEntityBlacklist",
                 Categories.waterSplash,
@@ -825,6 +826,11 @@ public class Config {
                 Categories.waterSplash,
                 rainRipplesEnabled,
                 "Enable Particular-style water ripples where rain hits water surfaces.");
+            experimentalRainRipples = config.getBoolean(
+                "experimentalRainRipples",
+                Categories.waterSplash,
+                experimentalRainRipples,
+                "Experimental: bend shader water reflections where raindrops land. Requires rain ripples and a supported Angelica shader pack (Complementary or BSL). Reload shaders after changing this switch. Other packs keep ordinary rain ripples.");
             waterDripRipplesEnabled = config.getBoolean(
                 "waterDripRipplesEnabled",
                 Categories.waterSplash,
@@ -836,7 +842,7 @@ public class Config {
                 waterRippleAlpha,
                 0.0f,
                 1.0f,
-                "Opacity for Particular-style water ripples.");
+                "Opacity for water ripples. Controls ripple strength with experimental shader rain.");
             rainRippleDensity = config.getFloat(
                 "rainRippleDensity",
                 Categories.waterSplash,

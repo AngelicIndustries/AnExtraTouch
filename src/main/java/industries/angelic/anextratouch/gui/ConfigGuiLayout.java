@@ -141,6 +141,7 @@ final class ConfigGuiLayout {
                     "water_effects.rain_and_drip_ripples",
                     "water_splash",
                     "rainRipplesEnabled",
+                    "experimentalRainRipples",
                     "waterDripRipplesEnabled",
                     "waterRippleAlpha",
                     "rainRippleDensity"),

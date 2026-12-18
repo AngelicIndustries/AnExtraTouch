@@ -455,9 +455,8 @@ public class WaterSplashManager {
 
         int drawn = 0;
         for (SimulatedSplash c : simulated) {
-            double reach = c.halfSize();
             c.visible = c.world == mc.theWorld && distanceSq(c.x, c.y, c.z, camX, camY, camZ) <= RENDER_DISTANCE_SQ
-                && EffectView.isVisible(c.x - reach, c.y - 0.2D, c.z - reach, c.x + reach, c.y + c.size, c.z + reach);
+                && c.inView();
             if (c.visible) drawn++;
         }
         if (drawn == 0) return;
@@ -478,14 +477,22 @@ public class WaterSplashManager {
             GL11.glAlphaFunc(GL11.GL_GREATER, 0.004f);
             GL11.glDepthMask(false);
             mc.entityRenderer.enableLightmap((double) partialTicks);
-            mc.getTextureManager()
-                .bindTexture(SimulatedSplash.TEXTURE);
+            GL11.glShadeModel(GL11.GL_SMOOTH);
+            SimulatedSplash.bind(mc);
             // A pack's water material drew splashes as dark glass; as an overlay they keep their own colour.
             if (shaderPack) scope = AngelicaShaderHelper.beginOverlayRendering();
             Tessellator t = Tessellator.instance;
             t.startDrawingQuads();
+            int batch = 0;
             for (SimulatedSplash c : simulated) {
-                if (c.visible) c.render(t, camX, camY, camZ, partialTicks);
+                if (!c.visible) continue;
+                if (batch == SimulatedSplash.BATCH_SIZE) {
+                    t.draw();
+                    t.startDrawingQuads();
+                    batch = 0;
+                }
+                c.render(t, camX, camY, camZ, partialTicks, shaderPack);
+                batch++;
             }
             t.draw();
         } finally {

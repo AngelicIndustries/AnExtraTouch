@@ -15,7 +15,7 @@ public class WakeShaderAdapterTest {
     @Test
     public void patchesBeforeLightingAndReflectionsWithoutChangingVersion() {
         for (String source : new String[] { COMPLEMENTARY, BSL }) {
-            String result = WakeShaderAdapter.patch("gbuffers_water", source);
+            String result = WakeShaderAdapter.patch("gbuffers_water", source, true, false);
             assertTrue(result.startsWith(source.substring(0, source.indexOf('\n'))));
             assertTrue(result.contains("uniform sampler2D aetWakeField;"));
             assertTrue(result.indexOf("uniform sampler2D") < result.indexOf("void main"));
@@ -23,17 +23,34 @@ public class WakeShaderAdapterTest {
             assertTrue(
                 result.lastIndexOf("aetWakeNormal(")
                     < result.lastIndexOf(source == BSL ? "float fresnel" : "DoLighting("));
-            assertEquals(result, WakeShaderAdapter.patch("gbuffers_water", result));
+            assertEquals(result, WakeShaderAdapter.patch("gbuffers_water", result, true, false));
+        }
+    }
+
+    @Test
+    public void rainWorksAloneAndAfterWakesInBothPacks() {
+        for (String source : new String[] { COMPLEMENTARY, BSL }) {
+            assertEquals(source, WakeShaderAdapter.patch("gbuffers_water", source, false, false));
+            String rain = WakeShaderAdapter.patch("gbuffers_water", source, false, true);
+            assertFalse(rain.contains("aetWakeField"));
+            assertTrue(rain.contains("uniform sampler2D aetRainField;"));
+            assertTrue(rain.lastIndexOf("aetRainNormal(") > rain.indexOf("void main"));
+            assertEquals(rain, WakeShaderAdapter.patch("gbuffers_water", rain, false, true));
+            String both = WakeShaderAdapter.patch("gbuffers_water", source, true, true);
+            assertTrue(both.lastIndexOf("aetWakeNormal(") > both.indexOf("void main"));
+            assertTrue(both.lastIndexOf("aetRainNormal(") > both.lastIndexOf("aetWakeNormal("));
+            assertTrue(
+                both.lastIndexOf("aetRainNormal(") < both.lastIndexOf(source == BSL ? "float fresnel" : "DoLighting("));
         }
     }
 
     @Test
     public void leavesUnknownAmbiguousAndNonWaterProgramsIntact() {
         String unknown = "#version 120\nvoid main() { gl_FragColor = vec4(1); }";
-        assertEquals(unknown, WakeShaderAdapter.patch("gbuffers_water", unknown));
-        assertEquals(COMPLEMENTARY, WakeShaderAdapter.patch("gbuffers_terrain", COMPLEMENTARY));
+        assertEquals(unknown, WakeShaderAdapter.patch("gbuffers_water", unknown, true, false));
+        assertEquals(COMPLEMENTARY, WakeShaderAdapter.patch("gbuffers_terrain", COMPLEMENTARY, true, false));
         String ambiguous = COMPLEMENTARY + "\n" + COMPLEMENTARY;
-        assertEquals(ambiguous, WakeShaderAdapter.patch("gbuffers_water", ambiguous));
-        assertNull(WakeShaderAdapter.patch("gbuffers_water", null));
+        assertEquals(ambiguous, WakeShaderAdapter.patch("gbuffers_water", ambiguous, true, false));
+        assertNull(WakeShaderAdapter.patch("gbuffers_water", null, true, false));
     }
 }

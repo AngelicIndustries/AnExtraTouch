@@ -90,3 +90,23 @@ pool, boats, other players, underwater viewing, first/third person, shorelines,
 shader reload, quality changes and disabling the mode. Shader compilation alone
 does not establish identical appearance between packs: each supplies its own
 water material and reflections.
+
+## Rain ripples
+
+In Water effects / Rain and drip ripples, turn on `experimentalRainRipples`
+and reload the shader pack. Leave `rainRipplesEnabled` on. This switch is off
+by default and works independently of water wakes. Reload the pack after
+disabling the switch to remove the shader code.
+
+Rain uses the same water shader adapters as wakes. Each impact bends the
+surface normal to form an expanding crest and a weaker trailing ring.
+`rainRippleDensity` controls how often drops land and `waterRippleAlpha`
+controls the strength of the distortion. Both apply live. The game particle
+setting, rain intensity, roofs and snowy biomes still affect rain. Drips from
+wet entities during rain use the same effect if water drip ripples are enabled.
+Other fluids and unsupported packs keep the regular ripple effect.
+
+The client sends a 48 x 48 RGBA8 texture (9 KiB) once per active game tick.
+Each half-block cell holds one impact. Heavy rain can fill more cells but
+cannot restart a fresh ring. Only nearby water samples the texture, with up
+to four reads per pixel. The shader interpolates each ring between ticks.

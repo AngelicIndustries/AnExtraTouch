@@ -9,6 +9,7 @@ import java.util.List;
 
 import javax.imageio.ImageIO;
 
+import net.minecraft.block.material.Material;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.texture.TextureMap;
@@ -29,6 +30,7 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import industries.angelic.anextratouch.AnExtraTouch;
 import industries.angelic.anextratouch.Config;
+import industries.angelic.anextratouch.handlers.client.effects.water.RainRippleField;
 
 @SideOnly(Side.CLIENT)
 public final class WaterRippleManager {
@@ -65,7 +67,16 @@ public final class WaterRippleManager {
             return false;
         }
 
-        spawnRipple(world, x, surfaceY, z);
+        // Rain also shakes drops off wet entities. Keep those impacts on the same water surface.
+        RainRippleField rain = ExperimentalRainRipples.INSTANCE.field();
+        if (rain != null && world.getRainStrength(1) > 0
+            && world.getBlock(blockX, blockY, blockZ)
+                .getMaterial() == Material.water
+            && rain.contains(x, z)) {
+            rain.impact(x, blockY, z);
+        } else {
+            spawnRipple(world, x, surfaceY, z);
+        }
         return true;
     }
 
@@ -89,12 +100,14 @@ public final class WaterRippleManager {
         }
 
         Minecraft mc = Minecraft.getMinecraft();
+        if (mc.theWorld != null && mc.isGamePaused()) return;
+        RainRippleField rain = ExperimentalRainRipples.INSTANCE.beginTick(mc);
         if (mc.theWorld == null || (!Config.rainRipplesEnabled && !Config.waterDripRipplesEnabled)) {
             ripples.clear();
             return;
         }
 
-        spawnRainRipples(mc);
+        spawnRainRipples(mc, rain);
 
         Iterator<Ripple> iterator = ripples.iterator();
         while (iterator.hasNext()) {
@@ -160,7 +173,7 @@ public final class WaterRippleManager {
         }
     }
 
-    private void spawnRainRipples(Minecraft mc) {
+    private void spawnRainRipples(Minecraft mc, RainRippleField rain) {
         if (!Config.rainRipplesEnabled || mc.theWorld == null || mc.renderViewEntity == null) {
             return;
         }
@@ -203,11 +216,15 @@ public final class WaterRippleManager {
 
             double surfaceY = getRainFluidSurfaceY(world, x, y, z);
             if (surfaceY >= 0.0D) {
-                spawnRipple(
-                    world,
-                    (double) x + this.rainRandom.nextFloat(),
-                    surfaceY,
-                    (double) z + this.rainRandom.nextFloat());
+                double px = x + (double) rainRandom.nextFloat();
+                double pz = z + (double) rainRandom.nextFloat();
+                int blockY = MathHelper.floor_double(surfaceY - SURFACE_FLUID_CHECK_OFFSET);
+                if (rain != null && world.getBlock(x, blockY, z)
+                    .getMaterial() == Material.water) {
+                    rain.impact(px, blockY, pz);
+                } else {
+                    spawnRipple(world, px, surfaceY, pz);
+                }
             }
         }
     }
