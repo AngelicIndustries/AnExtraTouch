@@ -250,7 +250,7 @@ public final class WakeTrailManager {
     /** Rewrites a visible node's foam tile once per tick, when its simulation has moved on. */
     private void updateFoamTiles(Minecraft mc) {
         WakeFoamTexture.bind(mc);
-        if (ExperimentalWaterWakes.isActive()) return;
+        if (ShaderWaterWakes.isActive()) return;
         ObjectIterator<Long2ObjectMap.Entry<WakeNode>> iterator = nodes.long2ObjectEntrySet()
             .fastIterator();
         while (iterator.hasNext()) {
@@ -266,7 +266,7 @@ public final class WakeTrailManager {
 
     private void renderNodes(World world, double camX, double camY, double camZ, float partialTicks,
         WakeRenderPass pass, boolean shaderWaterRendered) {
-        boolean experimental = ExperimentalWaterWakes.isActive();
+        boolean shaderWakes = ShaderWaterWakes.isActive();
         WakeRenderBatch batch = new WakeRenderBatch(Tessellator.instance, pass);
         try {
             ObjectIterator<Long2ObjectMap.Entry<WakeNode>> iterator = nodes.long2ObjectEntrySet()
@@ -274,7 +274,7 @@ public final class WakeTrailManager {
             while (iterator.hasNext()) {
                 WakeNode node = iterator.next()
                     .getValue();
-                if (!node.visible || experimental && node.water) continue;
+                if (!node.visible || shaderWakes && node.water) continue;
                 boolean water = shaderWaterRendered && node.water;
                 if (pass == WakeRenderPass.REGULAR ? water : !water) continue;
                 if (pass == WakeRenderPass.FOAM && (node.foamTick != tick || !node.foamShown)) continue;
@@ -412,7 +412,7 @@ public final class WakeTrailManager {
 
     private void updateEntityWake(World world, Entity entity) {
         double surfaceY = getSurfaceY(world, entity);
-        if (ExperimentalWaterWakes.isActive() && surfaceY >= 0
+        if (ShaderWaterWakes.isActive() && surfaceY >= 0
             && WetnessFluidHelper.getInteractableFluid(
                 world,
                 MathHelper.floor_double(entity.posX),

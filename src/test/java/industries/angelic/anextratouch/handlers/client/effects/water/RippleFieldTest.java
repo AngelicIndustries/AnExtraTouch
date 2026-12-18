@@ -53,8 +53,54 @@ public class RippleFieldTest {
             assertEquals(height, field.heightAt(15 * density, 17 * density), 0);
             assertEquals(63.875F, field.waterAt(16, 16), 0);
             field.moveTo(1000, 1000);
+            assertFalse(field.isActive());
             assertEquals(0, energy(field), 0);
             assertEquals(-1, field.waterAt(1000, 1000), 0);
+        }
+    }
+
+    @Test
+    public void hullPushesWaterToBothSidesWithoutRaisingThePool() {
+        for (int density : new int[] { 4, 8, 16 }) {
+            RippleField field = pond(density);
+            field.disturb(16, 16, 63.875F, 6, 0, 0, 0.65F);
+            field.step();
+            int mid = field.size / 2;
+            int side = density * 3 / 4;
+            float rim = field.heightAt(mid, mid + side);
+            assertTrue(rim > 0 && rim > field.heightAt(mid + side, mid));
+            assertEquals(rim, field.heightAt(mid, mid - side - 1), 1.0E-7F);
+            double balance = 0, displaced = 0;
+            for (int z = 0; z < field.size; z++) {
+                for (int x = 0; x < field.size; x++) {
+                    float height = field.heightAt(x, z);
+                    balance += height;
+                    displaced += Math.abs(height);
+                }
+            }
+            assertTrue(Math.abs(balance) < 0.01 * displaced);
+        }
+    }
+
+    @Test
+    public void samplingBoundsFollowTheWaveAndLeaveRoomForFilteredSlopes() {
+        RippleField field = pond(4);
+        field.swimStroke(16, 16, 63.875F, 0.05, 0.4F);
+        field.step();
+        assertTrue(field.sampleMinX() > 0.3F && field.sampleMaxX() < 0.7F);
+        float min = field.sampleMinX();
+        field.moveTo(1, 0);
+        assertEquals(min - 1.0F / RippleField.WIDTH, field.sampleMinX(), 0);
+        for (int tick = 0; tick < 40; tick++) {
+            field.beginTick();
+            for (int step = 0; step < RippleField.STEPS_PER_TICK; step++) field.step();
+            for (int z = 0; z < field.size; z++) {
+                for (int x = 0; x < field.size; x++) {
+                    if (field.heightAt(x, z) == 0) continue;
+                    assertTrue(x - 2 >= field.sampleMinX() * field.size && x + 3 <= field.sampleMaxX() * field.size);
+                    assertTrue(z - 2 >= field.sampleMinZ() * field.size && z + 3 <= field.sampleMaxZ() * field.size);
+                }
+            }
         }
     }
 
@@ -106,14 +152,44 @@ public class RippleFieldTest {
                     for (int step = 0; step < RippleField.STEPS_PER_TICK; step++) field.step();
                 }
                 // The departing trail must have visible slopes, not merely a raised, flat body patch.
-                assertTrue(trailSlope(field, px) > (speed > 3 ? 0.12 : 0.04));
+                double moving = trailSlope(field, px);
+                assertTrue(moving > (speed > 3 ? 0.12 : 0.04));
                 for (int z = 0; z < field.size; z++) {
                     for (int x = 0; x < field.size; x++) assertTrue(Math.abs(field.heightAt(x, z)) < 0.29F);
                 }
-                // Three seconds later.
-                for (int step = 0; step < 60 * RippleField.STEPS_PER_TICK; step++) field.step();
-                assertTrue(trailSlope(field, px) > (speed > 3 ? 0.025 : 0.003));
+                // A visible wake after a second should clear the path within three seconds.
+                for (int tick = 0; tick < 20; tick++) field.advance();
+                double trailing = trailSlope(field, px);
+                assertTrue(trailing > (speed > 3 ? 0.05 : 0.015));
+                assertTrue(trailing < 0.6 * moving);
+                for (int tick = 0; tick < 40; tick++) field.advance();
+                assertTrue(trailSlope(field, px) < 0.1 * moving);
             }
+        }
+    }
+
+    @Test
+    public void aStrokeClearsTheSwimmerWithinOneSecond() {
+        for (int density : new int[] { 4, 6, 8, 16 }) {
+            RippleField field = pond(density);
+            field.swimStroke(16, 16, 63.875F, 0.05, 0.4F);
+            for (int tick = 0; tick < 20; tick++) {
+                field.beginTick();
+                field.advance();
+            }
+            // Compare the slopes seen by the shader near the body with the whole outgoing ring.
+            double near = 0, total = 0;
+            int mid = field.size / 2;
+            for (int z = mid - 3 * density; z < mid + 3 * density; z++) {
+                for (int x = mid - 3 * density; x < mid + 3 * density; x++) {
+                    double dx = field.heightAt(x - 1, z) - field.heightAt(x + 1, z);
+                    double dz = field.heightAt(x, z - 1) - field.heightAt(x, z + 1);
+                    double slopeSquared = dx * dx + dz * dz;
+                    total += slopeSquared;
+                    if (Math.hypot(x + 0.5 - mid, z + 0.5 - mid) < 0.75 * density) near += slopeSquared;
+                }
+            }
+            assertTrue("density " + density, near < 0.15 * total);
         }
     }
 

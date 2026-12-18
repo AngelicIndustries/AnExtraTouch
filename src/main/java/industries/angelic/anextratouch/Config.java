@@ -2,6 +2,7 @@ package industries.angelic.anextratouch;
 
 import java.io.File;
 
+import net.minecraftforge.common.config.ConfigCategory;
 import net.minecraftforge.common.config.Configuration;
 import net.minecraftforge.common.config.Property;
 
@@ -153,7 +154,7 @@ public class Config {
     // water splash
     public static boolean waterSplashEnabled = true;
     public static boolean waterSplashShaderWater = true;
-    public static boolean experimentalRealisticSplashes = false;
+    public static boolean shaderRealisticSplashes = false;
     public static int waterSplashFallbackColor = 0x3F76E4;
     public static String[] waterSplashEntityBlacklist = { "EntityXPOrb" };
     public static boolean waterCascadeEnabled = true;
@@ -165,15 +166,16 @@ public class Config {
     public static boolean chestBubblesEnabled = true;
     public static boolean soulSandChestBubblesEnabled = true;
     public static boolean rainRipplesEnabled = true;
-    public static boolean experimentalRainRipples = false;
+    public static boolean shaderRainRipples = false;
     public static boolean waterDripRipplesEnabled = true;
     public static float waterRippleAlpha = 0.8f;
     public static float rainRippleDensity = 1.0f;
     public static boolean waterWakesEnabled = true;
     public static boolean waterWakeShaderWater = true;
-    public static boolean experimentalWaterWakes = false;
-    public static int experimentalWaterWakeQuality = 4;
-    public static float experimentalWaterWakeStrength = 1.0F;
+    public static boolean shaderWaterWakes = false;
+    public static boolean shaderWaterWakeGpu = true;
+    public static int shaderWaterWakeQuality = 4;
+    public static float shaderWaterWakeStrength = 1.0F;
     public static float waterWakeAlpha = 1.0f;
     public static float waterWakeDensity = 1.0f;
 
@@ -747,6 +749,7 @@ public class Config {
                 "Whether tramplingEntityClassList is a blacklist (true) or whitelist (false).");
 
             // water splash
+            migrateShaderSettings(config.getCategory(Categories.waterSplash));
             waterSplashEnabled = config.getBoolean(
                 "waterSplashEnabled",
                 Categories.waterSplash,
@@ -756,11 +759,11 @@ public class Config {
                 "waterSplashShaderWater",
                 Categories.waterSplash,
                 waterSplashShaderWater,
-                "Experimental: use the active Angelica shader's water shading for water entry splashes. Disable to keep regular AET rendering. Appearance and opacity depend on the shader pack. Lava and other fluids keep regular rendering.");
-            experimentalRealisticSplashes = config.getBoolean(
-                "experimentalRealisticSplashes",
+                "Use the active Angelica shader's water shading for water entry splashes. Disable to keep regular AET rendering. Appearance and opacity depend on the shader pack. Lava and other fluids keep regular rendering.");
+            shaderRealisticSplashes = config.getBoolean(
+                "shaderRealisticSplashes",
                 Categories.waterSplash,
-                experimentalRealisticSplashes,
+                shaderRealisticSplashes,
                 "Draw a 3D splash with a rising rim, spray and spreading ripples when an entity enters water. Lava keeps the sprite splash.");
             waterSplashEntityBlacklist = config.getStringList(
                 "waterSplashEntityBlacklist",
@@ -826,11 +829,11 @@ public class Config {
                 Categories.waterSplash,
                 rainRipplesEnabled,
                 "Enable Particular-style water ripples where rain hits water surfaces.");
-            experimentalRainRipples = config.getBoolean(
-                "experimentalRainRipples",
+            shaderRainRipples = config.getBoolean(
+                "shaderRainRipples",
                 Categories.waterSplash,
-                experimentalRainRipples,
-                "Experimental: bend shader water reflections where raindrops land. Requires rain ripples and a supported Angelica shader pack (Complementary or BSL). Reload shaders after changing this switch. Other packs keep ordinary rain ripples.");
+                shaderRainRipples,
+                "Bend shader water reflections where rain or drips hit the surface. Enable rain and drip ripples separately. Requires a supported Angelica shader pack (Complementary or BSL). Reload shaders after changing this switch. Other packs keep ordinary ripples.");
             waterDripRipplesEnabled = config.getBoolean(
                 "waterDripRipplesEnabled",
                 Categories.waterSplash,
@@ -842,7 +845,7 @@ public class Config {
                 waterRippleAlpha,
                 0.0f,
                 1.0f,
-                "Opacity for water ripples. Controls ripple strength with experimental shader rain.");
+                "Opacity for water ripples. Controls ripple strength with shader rain.");
             rainRippleDensity = config.getFloat(
                 "rainRippleDensity",
                 Categories.waterSplash,
@@ -859,30 +862,35 @@ public class Config {
                 "waterWakeShaderWater",
                 Categories.waterSplash,
                 waterWakeShaderWater,
-                "Experimental: use Angelica shader water under Crest foam on the original wake trails, including boats and paddles. Disable to keep regular AET rendering. Appearance depends on the shader pack. Other fluids keep regular rendering.");
-            experimentalWaterWakes = config.getBoolean(
-                "experimentalWaterWakes",
+                "Use Angelica shader water under Crest foam on the original wake trails, including boats and paddles. Disable to keep regular AET rendering. Appearance depends on the shader pack. Other fluids keep regular rendering.");
+            shaderWaterWakes = config.getBoolean(
+                "shaderWaterWakes",
                 Categories.waterSplash,
                 false,
-                "Experimental: simulate persistent ripples in the shader pack's own water normals. Supports Complementary Unbound/Reimagined, Euphoria and BSL through Angelica. Replaces ordinary water wake overlays on supported packs; other packs keep regular wakes. Reload shaders after changing this switch.");
-            // Preserve the resolution selected with the original experimental presets.
-            Property wakeQuality = config.get(Categories.waterSplash, "experimentalWaterWakeQuality", 6);
-            int oldWakeQuality = wakeQuality.getInt(6);
+                "Simulate persistent ripples in the shader pack's own water normals. Supports Complementary Unbound/Reimagined, Euphoria and BSL through Angelica. Replaces ordinary water wake overlays on supported packs; other packs keep regular wakes. Reload shaders after changing this switch.");
+            shaderWaterWakeGpu = config.getBoolean(
+                "shaderWaterWakeGpu",
+                Categories.waterSplash,
+                true,
+                "Run the shader wake simulation on the GPU with OpenGL 4.3. Falls back to the CPU when unavailable. Changing this resets the waves.");
+            // Preserve the resolution selected with the original wake presets.
+            Property wakeQuality = config.get(Categories.waterSplash, "shaderWaterWakeQuality", 4);
+            int oldWakeQuality = wakeQuality.getInt(4);
             if (oldWakeQuality >= 0 && oldWakeQuality <= 2) wakeQuality.set(4 + oldWakeQuality * 2);
-            experimentalWaterWakeQuality = config.getInt(
-                "experimentalWaterWakeQuality",
+            shaderWaterWakeQuality = config.getInt(
+                "shaderWaterWakeQuality",
                 Categories.waterSplash,
                 4,
                 4,
                 16,
-                "Experimental ripple samples per block, any integer from 4 to 16. Over the 32-block field, resolution is 32 times this value: 4 = 128 (default), 6 = 192, 7 = 224, 8 = 256, 16 = 512. Higher values preserve smaller ripples; CPU, memory and upload costs grow approximately with the square of this value. Applies live and resets existing ripples. Use strength to increase visibility.");
-            experimentalWaterWakeStrength = config.getFloat(
-                "experimentalWaterWakeStrength",
+                "Shader wake samples per block, any integer from 4 to 16. Over the 32-block field, resolution is 32 times this value: 4 = 128 (default), 6 = 192, 7 = 224, 8 = 256, 16 = 512. Higher values preserve smaller ripples; simulation work and memory grow approximately with the square of this value. Applies live and resets existing ripples. Use strength to increase visibility.");
+            shaderWaterWakeStrength = config.getFloat(
+                "shaderWaterWakeStrength",
                 Categories.waterSplash,
                 1.0F,
                 0.0F,
                 3.0F,
-                "Surface normal strength for all experimental shader water wakes, including swimming and boats. Default 1; try 2 or 3 for more visible ripples. Applies live without resetting the field or increasing simulation cost. The pack controls colors, reflections and transparency.");
+                "Strength of the distortion and reflections from swimming and boat wakes. Default 1. Applies live without resetting the field or increasing simulation cost.");
             waterWakeAlpha = config.getFloat(
                 "waterWakeAlpha",
                 Categories.waterSplash,
@@ -1528,6 +1536,20 @@ public class Config {
             if (save) {
                 config.save();
             }
+        }
+    }
+
+    static void migrateShaderSettings(ConfigCategory water) {
+        // Forge's renameProperty recreates numeric and boolean values as strings.
+        for (String suffix : new String[] { "RealisticSplashes", "RainRipples", "WaterWakes", "WaterWakeGpu",
+            "WaterWakeQuality", "WaterWakeStrength" }) {
+            String oldKey = "experimental" + suffix;
+            if (!water.containsKey(oldKey)) continue;
+            Property old = water.remove(oldKey);
+            String key = "shader" + suffix;
+            if (water.containsKey(key)) continue;
+            old.setName(key);
+            water.put(key, old);
         }
     }
 

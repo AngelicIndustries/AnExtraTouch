@@ -7,22 +7,10 @@ import java.util.Arrays;
  * Bounded, world-aligned height field. All distances are in blocks, time in seconds. Steps only the region that
  * moves, and uploads only the texels that changed.
  */
-public final class RippleField {
+public final class RippleField extends WakeField {
 
-    public static final int WIDTH = 32;
-    public static final int STEPS_PER_TICK = 2;
-    private static final float STEP = 1.0F / (20 * STEPS_PER_TICK);
-    // The damping and inputs were tuned at 60 steps a second. Scale them to keep the same behavior per second.
-    private static final float STEP_SCALE = 60.0F * STEP;
-    private static final float WAVE_SPEED = 1.2F;
-    private static final float VELOCITY_KEEP = (float) Math.pow(0.995D, STEP_SCALE);
-    private static final float HEIGHT_DECAY = (float) Math.pow(0.996D, STEP_SCALE);
     // Below this, a cell no longer keeps the stepped region around it.
     private static final float STILL = 0.000001F;
-    public final int size;
-    public final int samplesPerBlock;
-    public int originX;
-    public int originZ;
     private float[] height;
     private float[] previous;
     private float[] next;
@@ -38,10 +26,7 @@ public final class RippleField {
 
     /** Resolution is an integer density, not a preset index. Whole cells keep block scrolling exact. */
     public RippleField(int density, int x, int z) {
-        samplesPerBlock = Math.max(4, Math.min(16, density));
-        size = WIDTH * samplesPerBlock;
-        originX = x;
-        originZ = z;
+        super(density, x, z);
         height = new float[size * size];
         previous = new float[size * size];
         next = new float[size * size];
@@ -58,6 +43,7 @@ public final class RippleField {
         include(dirty, 0, 0, size - 1, size - 1);
     }
 
+    @Override
     public void moveTo(int x, int z) {
         int dx = (x - originX) * samplesPerBlock;
         int dz = (z - originZ) * samplesPerBlock;
@@ -69,6 +55,7 @@ public final class RippleField {
         originX = x;
         originZ = z;
         shiftBox(active, dx, dz);
+        if (isEmpty(active)) energy = 0;
         shiftBox(tickChanged, dx, dz);
         include(dirty, 0, 0, size - 1, size - 1);
     }
@@ -92,6 +79,7 @@ public final class RippleField {
         System.arraycopy(scratch, 0, data, 0, data.length);
     }
 
+    @Override
     public void setWater(int blockX, int blockZ, float y) {
         int x0 = (blockX - originX) * samplesPerBlock;
         int z0 = (blockZ - originZ) * samplesPerBlock;
@@ -107,12 +95,14 @@ public final class RippleField {
         include(dirty, x0, z0, x0 + samplesPerBlock - 1, z0 + samplesPerBlock - 1);
     }
 
+    @Override
     public float waterAt(int blockX, int blockZ) {
         int x = (blockX - originX) * samplesPerBlock;
         int z = (blockZ - originZ) * samplesPerBlock;
         return x < 0 || z < 0 || x >= size || z >= size ? -1 : surface[z * size + x];
     }
 
+    @Override
     public void beginTick() {
         // The previous-tick channel only changes where the last tick stepped.
         if (isEmpty(tickChanged)) return;
@@ -129,25 +119,9 @@ public final class RippleField {
         clear(tickChanged);
     }
 
-    /** A moving depression and displaced rim, plus a downward impact on entry. */
-    public void disturb(double worldX, double worldZ, float y, float vx, float vz, float impact, float radius) {
-        disturb(worldX, worldZ, y, vx, vz, impact, radius, 0);
-    }
-
-    /** One outgoing ripple per detected upward swimming stroke, including swimming in place. */
-    public void swimStroke(double worldX, double worldZ, float y, double riseSpeed, float radius) {
-        if (!(riseSpeed > 0) || !Double.isFinite(riseSpeed)) return;
-        // Remote smoothing can spread a stroke across several ticks. Keep slow, real bobs visible.
-        float stroke = (float) Math.max(5, Math.min(8, riseSpeed * 100));
-        disturb(worldX, worldZ, y, 0, 0, 0, radius, stroke);
-    }
-
-    private void disturb(double worldX, double worldZ, float y, float vx, float vz, float impact, float radius,
-        float stroke) {
-        float x0 = (float) (worldX - originX), z0 = (float) (worldZ - originZ);
-        float speed = (float) Math.sqrt(vx * vx + vz * vz);
-        float drive = Math.min(speed / 3, 1.5F);
-        float extent = radius * 3;
+    @Override
+    void applyPulse(float x0, float z0, float y, float extent, float inverse, float forwardX, float forwardZ,
+        float bias, float push, float pulse) {
         int minX = Math.max(1, (int) ((x0 - extent) * samplesPerBlock));
         int maxX = Math.min(size - 2, (int) ((x0 + extent) * samplesPerBlock));
         int minZ = Math.max(1, (int) ((z0 - extent) * samplesPerBlock));
@@ -160,19 +134,27 @@ public final class RippleField {
                 if (surface[i] < 0 || Math.abs(surface[i] - y) > 0.25F) continue;
                 float dx = (x + 0.5F) / samplesPerBlock - x0;
                 float dz = (z + 0.5F) / samplesPerBlock - z0;
-                float d = (float) Math.sqrt(dx * dx + dz * dz) / radius;
-                float dip = (float) Math.exp(-d * d * 2);
-                float rim = (float) Math.exp(-(d - 1.25F) * (d - 1.25F) * 9);
-                float front = speed < 0.01F ? 0 : (dx * vx + dz * vz) / (speed * (radius * d + 0.01F));
-                // Balance the integrated rim against the depression. A net positive input
-                // builds a broad mound instead of retaining contrast in the departing crests.
-                float impulse = (0.0030F * drive * (rim * 0.34F * (1.0F + 0.4F * front) - dip)
-                    + 0.0030F * stroke * (rim * 0.34F - dip)
-                    - 0.003F * Math.min(impact, 8) * dip) * STEP_SCALE;
-                // Velocity impulse: resolution-independent acceleration at a fixed simulation step.
+                dx *= inverse;
+                dz *= inverse;
+                float u = dx * dx + dz * dz;
+                if (u >= 1) continue;
+                // (5u - 1)(1 - u)^3 integrates to zero over the disc. The displaced rim
+                // balances the trough. Speed shifts pressure to the shoulders of the hull
+                // without adding volume, producing two diverging crests behind a boat.
+                float along = dx * forwardX + dz * forwardZ;
+                float shoulder = 5 * bias * (u - 2 * along * along);
+                float envelope = (1 - u) * (1 - u) * (1 - u);
+                float impulse = envelope * ((push + pulse) * (5 * u - 1) + push * shoulder);
                 previous[i] -= impulse;
                 energy = Math.max(energy, Math.abs(impulse));
             }
+        }
+    }
+
+    @Override
+    public void advance() {
+        if (isActive()) {
+            for (int i = 0; i < STEPS_PER_TICK; i++) step();
         }
     }
 
@@ -227,8 +209,31 @@ public final class RippleField {
         return surface[neighbor] >= 0 && Math.abs(surface[neighbor] - surface[center]) < 0.25F ? height[neighbor] : 0;
     }
 
+    @Override
     public boolean isActive() {
         return energy > 0.00002F;
+    }
+
+    // Both tick states contribute to the interpolated slope. Allow a texel for the
+    // derivative and another for bilinear filtering on each side of the stepped area.
+    @Override
+    public float sampleMinX() {
+        return (tickChanged[0] - 2.0F) / size;
+    }
+
+    @Override
+    public float sampleMinZ() {
+        return (tickChanged[1] - 2.0F) / size;
+    }
+
+    @Override
+    public float sampleMaxX() {
+        return (tickChanged[2] + 3.0F) / size;
+    }
+
+    @Override
+    public float sampleMaxZ() {
+        return (tickChanged[3] + 3.0F) / size;
     }
 
     public float heightAt(int x, int z) {

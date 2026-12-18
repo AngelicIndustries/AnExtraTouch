@@ -13,10 +13,10 @@ import org.lwjgl.opengl.GL12;
 import industries.angelic.anextratouch.Config;
 import industries.angelic.anextratouch.handlers.client.effects.water.RainRippleField;
 
-/** Shares the ordinary rain sampler, including its biome, roof and particle checks. */
-public final class ExperimentalRainRipples {
+/** One shader field for rain and water drips. Either source can run independently. */
+public final class ShaderRainRipples {
 
-    static final ExperimentalRainRipples INSTANCE = new ExperimentalRainRipples();
+    static final ShaderRainRipples INSTANCE = new ShaderRainRipples();
 
     private World world;
     private RainRippleField field;
@@ -25,7 +25,7 @@ public final class ExperimentalRainRipples {
     private boolean dirty;
     private int texture;
 
-    private ExperimentalRainRipples() {}
+    private ShaderRainRipples() {}
 
     public static void release() {
         INSTANCE.supported = false;
@@ -44,24 +44,24 @@ public final class ExperimentalRainRipples {
         supported = true;
     }
 
-    RainRippleField field() {
-        if (!Config.experimentalRainRipples || !Config.rainRipplesEnabled || world != Minecraft.getMinecraft().theWorld)
-            return null;
-        return field;
+    static boolean enabled() {
+        return Config.shaderRainRipples && (Config.rainRipplesEnabled || Config.waterDripRipplesEnabled);
     }
 
-    RainRippleField beginTick(Minecraft mc) {
-        if (!supported || !Config.experimentalRainRipples
-            || !Config.rainRipplesEnabled
+    RainRippleField field() {
+        return enabled() && world == Minecraft.getMinecraft().theWorld ? field : null;
+    }
+
+    void beginTick(Minecraft mc) {
+        if (!supported || !enabled()
             || mc.theWorld == null
             || mc.renderViewEntity == null
             || !AngelicaShaderHelper.isShaderPackInUse()) {
             reset();
-            return null;
+            return;
         }
-        if (world != mc.theWorld) reset();
-        if (field == null) {
-            if (mc.theWorld.getRainStrength(1) <= 0) return null;
+        // Wet entities can drip in clear weather. An empty field only tracks the camera.
+        if (world != mc.theWorld) {
             world = mc.theWorld;
             field = new RainRippleField();
         }
@@ -70,7 +70,6 @@ public final class ExperimentalRainRipples {
             MathHelper.floor_double(mc.renderViewEntity.posX) - half,
             MathHelper.floor_double(mc.renderViewEntity.posZ) - half);
         dirty = true;
-        return field;
     }
 
     // One 9 KiB upload per active tick. Bind a complete texture even in dry weather.

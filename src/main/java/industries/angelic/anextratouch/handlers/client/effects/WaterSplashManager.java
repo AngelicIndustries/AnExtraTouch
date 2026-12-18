@@ -122,7 +122,7 @@ public class WaterSplashManager {
         float[] rgb = sampleSplashFluidColor(world, x, y, z);
         boolean lava = isLavaSplash(world, x, y, z);
         // Lava is too thick to splash like this; it keeps the sprite splash.
-        if (Config.experimentalRealisticSplashes && !lava) {
+        if (Config.shaderRealisticSplashes && !lava) {
             simulated.add(new SimulatedSplash(world, x, y, z, width, speed, rgb));
             return;
         }

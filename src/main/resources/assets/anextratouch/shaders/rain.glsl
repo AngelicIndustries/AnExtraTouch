@@ -9,18 +9,20 @@ vec2 aetRainSlope(vec2 cell, vec2 local, float level) {
     vec2 delta = (local - (drop.rg * 255.0 + 0.5) / 256.0) * 0.5;
     float d2 = dot(delta, delta);
     if (d2 > 0.0625) return vec2(0.0);
-    // Stagger impacts within a tick. A narrow crest leads a weaker second wave.
+    // Derive timing and size from the stored hit so they stay fixed when the field scrolls.
     float delay = fract(dot(drop.rg, vec2(23.7, 41.3)));
-    float age = (drop.a * 255.0 - 1.0 + aetRainPartialTick - delay) / 9.0;
-    float t = clamp(age, 0.0, 1.0);
+    float size = 0.78 + 0.22 * fract(dot(drop.rg, vec2(37.1, 17.7)));
+    float t = clamp((drop.a * 255.0 - 1.0 + aetRainPartialTick - delay) / 9.0, 0.0, 1.0);
     float r = sqrt(d2);
-    float radius = 0.012 + t * (0.255 - 0.075 * t);
-    float q = (r - radius) / 0.052;
+    // Let a thin wave leave the impact quickly. Even the largest ring fits in 0.25 blocks.
+    float radius = size * (0.016 + t * (0.34 - 0.136 * t));
+    float q = (r - radius) * 40.0;
+    float tail = q + 2.15;
     float a = max(0.0, 1.0 - q * q);
-    float b = max(0.0, 1.0 - (q + 1.38) * (q + 1.38));
-    float slope = q * a * a + 0.45 * (q + 1.38) * b * b;
-    float envelope = min(t * 12.0, 1.0) * (1.0 - t) * (1.0 - 0.65 * t);
-    return delta * (slope * envelope / max(r, 0.01));
+    float b = max(0.0, 1.0 - tail * tail);
+    float slope = q * a * a + 0.32 * tail * b * b;
+    float envelope = min(t * 16.0, 1.0) * (1.0 - t) * (1.0 - 0.65 * t);
+    return delta * (size * slope * envelope / max(r, 0.01));
 }
 
 vec3 aetRainNormal(vec3 n, vec3 geometricNormal, vec3 position, mat3 viewToWorld, mat3 worldToView) {
@@ -39,11 +41,13 @@ vec3 aetRainNormal(vec3 n, vec3 geometricNormal, vec3 position, mat3 viewToWorld
                + aetRainSlope(cell + dx.yx, offset - dx.yx, p.y)
                + aetRainSlope(cell + 1.0, offset - 1.0, p.y);
     if (dot(slope, slope) < 0.00000001) return n;
-    slope *= 2.25 * aetRainOrigin.w * fade;
+    slope *= aetRainOrigin.w * fade;
+    // Overlapping drops should not fold the reflection back on itself.
+    slope *= inversesqrt(1.0 + 36.0 * dot(slope, slope));
     return normalize(n + worldToView * vec3(slope.x, 0.0, slope.y));
 }
 
 // Let the slope facing the sky pick up more reflected light even on overcast days.
 float aetRainGlint(vec3 tilt, vec3 viewDirection) {
-    return clamp(0.85 * length(tilt) + 1.1 * dot(tilt, viewDirection), 0.0, 0.62);
+    return clamp(1.15 * length(tilt) + 1.9 * dot(tilt, viewDirection), 0.0, 0.42);
 }

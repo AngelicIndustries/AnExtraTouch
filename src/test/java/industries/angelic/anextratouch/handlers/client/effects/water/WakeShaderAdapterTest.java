@@ -18,6 +18,8 @@ public class WakeShaderAdapterTest {
             String result = WakeShaderAdapter.patch("gbuffers_water", source, true, false);
             assertTrue(result.startsWith(source.substring(0, source.indexOf('\n'))));
             assertTrue(result.contains("uniform sampler2D aetWakeField;"));
+            assertFalse(result.contains("color.rgb"));
+            assertFalse(result.contains("color.a"));
             assertTrue(result.indexOf("uniform sampler2D") < result.indexOf("void main"));
             assertTrue(result.lastIndexOf("aetWakeNormal(") > result.indexOf("void main"));
             assertTrue(
@@ -33,6 +35,9 @@ public class WakeShaderAdapterTest {
             assertEquals(source, WakeShaderAdapter.patch("gbuffers_water", source, false, false));
             String rain = WakeShaderAdapter.patch("gbuffers_water", source, false, true);
             assertFalse(rain.contains("aetWakeField"));
+            assertFalse(rain.contains("color ="));
+            assertFalse(rain.contains("color.a ="));
+            assertTrue(rain.contains("aetGlint = aetRainGlint("));
             assertTrue(rain.contains("uniform sampler2D aetRainField;"));
             assertTrue(rain.lastIndexOf("aetRainNormal(") > rain.indexOf("void main"));
             assertEquals(rain, WakeShaderAdapter.patch("gbuffers_water", rain, false, true));
@@ -42,6 +47,20 @@ public class WakeShaderAdapterTest {
             assertTrue(
                 both.lastIndexOf("aetRainNormal(") < both.lastIndexOf(source == BSL ? "float fresnel" : "DoLighting("));
         }
+    }
+
+    @Test
+    public void bslBendsRefractionOnceAndKeepsRainAfterIt() {
+        String refraction = "refraction = vec3((newNormal.xy - normal.xy) * 0.5 + 0.5, water); ";
+        String source = BSL.replace("float fresnel", refraction + "float fresnel");
+        String patched = WakeShaderAdapter.patch("gbuffers_water", source, true, true);
+        int bend = patched.indexOf(refraction);
+        assertTrue(patched.lastIndexOf("aetWakeNormal(") < bend);
+        assertTrue(bend < patched.lastIndexOf("aetRainNormal("));
+        assertTrue(patched.indexOf("fresnel = mix(fresnel, 1.0, aetCrest)") > patched.indexOf("float fresnel"));
+        assertEquals(bend, patched.lastIndexOf(refraction));
+        String ambiguous = source.replace(refraction, refraction + refraction);
+        assertEquals(ambiguous, WakeShaderAdapter.patch("gbuffers_water", ambiguous, true, true));
     }
 
     @Test

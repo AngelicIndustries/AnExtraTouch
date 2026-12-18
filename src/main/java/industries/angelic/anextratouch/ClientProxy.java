@@ -16,7 +16,7 @@ import industries.angelic.anextratouch.handlers.client.ThunderSoundHandler;
 import industries.angelic.anextratouch.handlers.client.camera.DecoupledCameraHandler;
 import industries.angelic.anextratouch.handlers.client.camera.SoundShakeHandler;
 import industries.angelic.anextratouch.handlers.client.effects.BreathHandler;
-import industries.angelic.anextratouch.handlers.client.effects.ExperimentalWaterWakes;
+import industries.angelic.anextratouch.handlers.client.effects.ShaderWaterWakes;
 import industries.angelic.anextratouch.handlers.client.effects.ThermalEffectsManager;
 import industries.angelic.anextratouch.handlers.client.effects.WakeTrailManager;
 import industries.angelic.anextratouch.handlers.client.effects.WaterCascadeManager;
@@ -67,7 +67,7 @@ public class ClientProxy extends CommonProxy {
             .register(WakeTrailManager.INSTANCE);
         FMLCommonHandler.instance()
             .bus()
-            .register(ExperimentalWaterWakes.INSTANCE);
+            .register(ShaderWaterWakes.INSTANCE);
         FMLCommonHandler.instance()
             .bus()
             .register(WaterWaveManager.INSTANCE);

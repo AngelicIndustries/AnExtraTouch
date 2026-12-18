@@ -16,6 +16,8 @@ public final class WakeShaderAdapter {
         "\\bDoLighting\\s*\\(\\s*color\\s*,\\s*shadowMult\\s*,\\s*playerPos\\s*,\\s*viewPos\\s*,\\s*lViewPos\\s*,\\s*geoNormal\\s*,\\s*normalM\\s*,");
     private static final Pattern BSL = Pattern.compile(
         "\\bfloat\\s+fresnel\\s*=\\s*pow\\s*\\(\\s*clamp\\s*\\(\\s*1\\.0\\s*\\+\\s*dot\\s*\\(\\s*newNormal\\s*,");
+    private static final Pattern REFRACTION = Pattern
+        .compile("\\brefraction\\s*=\\s*vec3\\s*\\(\\s*\\(\\s*newNormal\\.xy\\s*-\\s*normal\\.xy");
     private static final String WAKE = loadFunctions("wake");
     private static final String RAIN = loadFunctions("rain");
 
@@ -29,33 +31,56 @@ public final class WakeShaderAdapter {
         int mainStart = main.start();
         Matcher anchor = COMPLEMENTARY.matcher(source);
         String insertion;
-        int end;
+        int start, end;
         if (anchor.find() && source.contains("worldGeoNormal") && source.contains("fresnelM")) {
-            end = anchor.start();
-            // Complementary calculates reflection strength before the material normal.
-            insertion = "if (mat == 32000) {\nvec3 aetN = normalM;\n" + (rain ? "float aetGlint;\n" : "")
-                + normals(wakes, rain, "aetN", "geoNormal", "playerPos", "nViewPos")
+            start = end = anchor.start();
+            // Complementary computes the reflection weight before the material normal.
+            // Scale the rain glint in transparent shallows without changing the water opacity.
+            insertion = "if (mat == 32000) {\nvec3 aetN = normalM;\n" + (wakes
+                ? "float aetCrest;\naetN = aetWakeNormal(aetN, geoNormal, playerPos, mat3(gbufferModelViewInverse), mat3(gbufferModelView), 1.6, aetCrest);\n"
+                    + "float aetTilt = dot(aetN - normalM, nViewPos);\n"
+                    + "float aetFacing = clamp(fresnel + aetTilt, 0.0, 1.0);\n"
+                    + "fresnelM = clamp(fresnelM + (aetFacing * aetFacing * aetFacing - fresnel * fresnel * fresnel), 0.0, 1.0);\n"
+                    + "fresnelM = mix(fresnelM, 1.0, aetCrest);\n"
+                : "")
                 + (rain
-                    ? "fresnelM = mix(fresnelM, 1.0, aetGlint);\n"
-                        + "color = mix(color, vec4(0.82, 0.92, 1.0, 1.0), 0.65 * aetGlint);\n"
+                    ? "float aetGlint;\n" + rain("aetN", "geoNormal", "playerPos", "nViewPos")
+                        + "color.rgb += vec3(aetGlint * (1.1 + 2.8 * max(0.0, 1.0 - 2.0 * color.a)));\n"
+                        + "fresnelM = mix(fresnelM, 1.0, aetGlint);\n"
                     : "")
                 + "if (any(notEqual(aetN, normalM))) { normalM = aetN;\n"
                 + "fresnel = clamp(1.0 + dot(normalM, nViewPos), 0.0, 1.0);\n"
                 + "}\n}\n";
         } else {
             anchor = BSL.matcher(source);
-            if (!anchor.find() || !source.contains("GetWaterNormal") || !source.contains("float water")) return source;
-            end = anchor.start();
-            insertion = (rain ? "float aetGlint = 0.0;\n" : "") + "if (water > 0.5) {\n"
-                + normals(wakes, rain, "newNormal", "normal", "worldPos", "normalize(viewPos)")
-                + "}\n";
-            if (rain) {
-                end = source.indexOf(';', anchor.end()) + 1;
-                if (end == 0) return source;
-                insertion += source.substring(anchor.start(), end) + "\nfresnel = mix(fresnel, 1.0, aetGlint);\n";
+            if (!anchor.find() || anchor.start() < main.end()
+                || !source.contains("GetWaterNormal")
+                || !source.contains("float water")) return source;
+            start = anchor.start();
+            end = source.indexOf(';', anchor.end()) + 1;
+            if (end == 0) return source;
+
+            // BSL may write refraction before Fresnel. Perturb the water once, before either use.
+            Matcher refraction = REFRACTION.matcher(source)
+                .region(main.end(), start);
+            if (wakes && refraction.find()) {
+                start = refraction.start();
+                if (refraction.find()) return source;
             }
+            insertion = (wakes ? "float aetCrest = 0.0;\nif (water > 0.5) {\n"
+                + "newNormal = aetWakeNormal(newNormal, normal, worldPos, mat3(gbufferModelViewInverse), mat3(gbufferModelView), 1.35, aetCrest);\n"
+                + "}\n" : "")
+                + source.substring(start, anchor.start())
+                + (rain
+                    ? "float aetGlint = 0.0;\nif (water > 0.5) {\n"
+                        + rain("newNormal", "normal", "worldPos", "normalize(viewPos)")
+                        + "}\n"
+                    : "")
+                + source.substring(anchor.start(), end)
+                + "\n"
+                + (wakes ? "fresnel = mix(fresnel, 1.0, aetCrest);\n" : "")
+                + (rain ? "fresnel = mix(fresnel, 1.0, aetGlint);\n" : "");
         }
-        int start = anchor.start();
         if (start < main.end() || anchor.find()) return source;
         return source.substring(0, mainStart) + (wakes ? WAKE : "")
             + (rain ? RAIN : "")
@@ -65,28 +90,22 @@ public final class WakeShaderAdapter {
             + source.substring(end);
     }
 
-    private static String normals(boolean wakes, boolean rain, String normal, String geo, String position,
-        String view) {
-        String args = "(" + normal
+    private static String rain(String normal, String geo, String position, String view) {
+        return "vec3 aetDryN = " + normal
+            + ";\n"
+            + normal
+            + " = aetRainNormal("
+            + normal
             + ", "
             + geo
             + ", "
             + position
-            + ", mat3(gbufferModelViewInverse), mat3(gbufferModelView));\n";
-        String result = wakes ? normal + " = aetWakeNormal" + args : "";
-        if (rain) {
-            result += "vec3 aetDryN = " + normal
-                + ";\n"
-                + normal
-                + " = aetRainNormal"
-                + args
-                + "aetGlint = aetRainGlint("
-                + normal
-                + " - aetDryN, "
-                + view
-                + ");\n";
-        }
-        return result;
+            + ", mat3(gbufferModelViewInverse), mat3(gbufferModelView));\n"
+            + "aetGlint = aetRainGlint("
+            + normal
+            + " - aetDryN, "
+            + view
+            + ");\n";
     }
 
     private static String loadFunctions(String name) {
@@ -95,7 +114,7 @@ public final class WakeShaderAdapter {
             if (stream == null) throw new IOException("Missing " + name + " shader resource");
             return IOUtils.toString(stream, StandardCharsets.US_ASCII);
         } catch (IOException e) {
-            throw new IllegalStateException("Cannot load experimental " + name + " shader", e);
+            throw new IllegalStateException("Cannot load " + name + " shader", e);
         }
     }
 }

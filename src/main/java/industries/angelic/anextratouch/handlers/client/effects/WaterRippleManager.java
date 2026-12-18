@@ -67,17 +67,20 @@ public final class WaterRippleManager {
             return false;
         }
 
-        // Rain also shakes drops off wet entities. Keep those impacts on the same water surface.
-        RainRippleField rain = ExperimentalRainRipples.INSTANCE.field();
-        if (rain != null && world.getRainStrength(1) > 0
-            && world.getBlock(blockX, blockY, blockZ)
-                .getMaterial() == Material.water
-            && rain.contains(x, z)) {
-            rain.impact(x, blockY, z);
-        } else {
-            spawnRipple(world, x, surfaceY, z);
-        }
+        surfaceImpact(ShaderRainRipples.INSTANCE.field(), world, x, surfaceY, z);
         return true;
+    }
+
+    private void surfaceImpact(RainRippleField field, World world, double x, double surfaceY, double z) {
+        if (field != null) {
+            int blockY = MathHelper.floor_double(surfaceY - SURFACE_FLUID_CHECK_OFFSET);
+            if (world.getBlock(MathHelper.floor_double(x), blockY, MathHelper.floor_double(z))
+                .getMaterial() == Material.water) {
+                field.impact(x, blockY, z);
+                return;
+            }
+        }
+        spawnRipple(world, x, surfaceY, z);
     }
 
     public void spawnRipple(World world, double x, double y, double z) {
@@ -95,19 +98,19 @@ public final class WaterRippleManager {
 
     @SubscribeEvent
     public void onClientTick(TickEvent.ClientTickEvent event) {
-        if (event.phase != TickEvent.Phase.END) {
-            return;
-        }
-
         Minecraft mc = Minecraft.getMinecraft();
         if (mc.theWorld != null && mc.isGamePaused()) return;
-        RainRippleField rain = ExperimentalRainRipples.INSTANCE.beginTick(mc);
+        if (event.phase == TickEvent.Phase.START) {
+            // Age old rings before particles update. A drip and a raindrop then start at the same age.
+            ShaderRainRipples.INSTANCE.beginTick(mc);
+            return;
+        }
         if (mc.theWorld == null || (!Config.rainRipplesEnabled && !Config.waterDripRipplesEnabled)) {
             ripples.clear();
             return;
         }
 
-        spawnRainRipples(mc, rain);
+        spawnRainRipples(mc, ShaderRainRipples.INSTANCE.field());
 
         Iterator<Ripple> iterator = ripples.iterator();
         while (iterator.hasNext()) {
@@ -218,13 +221,7 @@ public final class WaterRippleManager {
             if (surfaceY >= 0.0D) {
                 double px = x + (double) rainRandom.nextFloat();
                 double pz = z + (double) rainRandom.nextFloat();
-                int blockY = MathHelper.floor_double(surfaceY - SURFACE_FLUID_CHECK_OFFSET);
-                if (rain != null && world.getBlock(x, blockY, z)
-                    .getMaterial() == Material.water) {
-                    rain.impact(px, blockY, pz);
-                } else {
-                    spawnRipple(world, px, surfaceY, pz);
-                }
+                surfaceImpact(rain, world, px, surfaceY, pz);
             }
         }
     }

@@ -27,21 +27,20 @@ public abstract class MixinWakeProgramSource {
 
     @Inject(method = "getFragmentSource", at = @At("RETURN"), cancellable = true)
     private synchronized void anextratouch$waterNormals(CallbackInfoReturnable<Optional<String>> cir) {
-        if ((!Config.experimentalWaterWakes && !Config.experimentalRainRipples) || !"gbuffers_water".equals(name))
-            return;
+        if ((!Config.shaderWaterWakes && !Config.shaderRainRipples) || !"gbuffers_water".equals(name)) return;
         if (anextratouch$wakeSource == null) {
             Optional<String> original = cir.getReturnValue();
             if (!original.isPresent()) return;
             String patched = WakeShaderAdapter
-                .patch(name, original.get(), Config.experimentalWaterWakes, Config.experimentalRainRipples);
+                .patch(name, original.get(), Config.shaderWaterWakes, Config.shaderRainRipples);
             anextratouch$wakeSource = Optional.of(patched);
             if (patched.equals(original.get())) {
                 AnExtraTouch.LOG.warn("Unrecognized water shader, keeping regular water effects");
             } else {
                 AnExtraTouch.LOG.info(
-                    "Installed experimental water normal adapter (wakes={}, rain={})",
-                    Config.experimentalWaterWakes,
-                    Config.experimentalRainRipples);
+                    "Installed shader water normal adapter (wakes={}, rain={})",
+                    Config.shaderWaterWakes,
+                    Config.shaderRainRipples);
             }
         }
         cir.setReturnValue(anextratouch$wakeSource);

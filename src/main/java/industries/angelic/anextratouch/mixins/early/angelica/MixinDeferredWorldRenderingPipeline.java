@@ -8,16 +8,16 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import industries.angelic.anextratouch.handlers.client.effects.AngelicaShaderHelper;
-import industries.angelic.anextratouch.handlers.client.effects.ExperimentalRainRipples;
-import industries.angelic.anextratouch.handlers.client.effects.ExperimentalWaterWakes;
+import industries.angelic.anextratouch.handlers.client.effects.ShaderRainRipples;
+import industries.angelic.anextratouch.handlers.client.effects.ShaderWaterWakes;
 
 @Mixin(value = DeferredWorldRenderingPipeline.class, remap = false)
 public abstract class MixinDeferredWorldRenderingPipeline {
 
     @Inject(method = "destroy", at = @At("HEAD"))
     private void anextratouch$releaseWakeField(CallbackInfo ci) {
-        ExperimentalWaterWakes.INSTANCE.setSupported(false);
-        ExperimentalRainRipples.release();
+        ShaderWaterWakes.INSTANCE.setSupported(false);
+        ShaderRainRipples.release();
     }
 
     @Inject(method = "beginTranslucents", at = @At("HEAD"))
