@@ -43,7 +43,7 @@ dependencies {
         }
         runtimeOnlyNonPublishable(files(integrationJar))
     }
-    runtimeOnlyNonPublishable("com.github.GTNewHorizons:Hodgepodge:2.8.24:dev")
+    runtimeOnlyNonPublishable("com.github.GTNewHorizons:Hodgepodge:2.8.28:dev")
     runtimeOnlyNonPublishable(rfg.deobf("curse.maven:catalogue-vintage-1465746:8384975")) // 1.0.8-1.7.10
     runtimeOnlyNonPublishable("curse.maven:archaicfix-677782:6785842")
     runtimeOnlyNonPublishable(rfg.deobf("kanmikan:cristalinewatermod:v1.5:cristalinewater-1.5"))
@@ -53,17 +53,17 @@ dependencies {
     runtimeOnlyNonPublishable("com.github.GTNewHorizons:ModularUI2:2.4.7-1.7.10:dev")
     runtimeOnlyNonPublishable("com.falsepattern:forgelin-mc1.7.10:2.4.3-2.4.10")
     runtimeOnlyNonPublishable(rfg.deobf("maven.modrinth:euphoria-patches:1.11.7-r5.10.1-forge1.7.10"))
-    runtimeOnlyNonPublishable("com.github.GTNewHorizons:Backhand:1.9.0:dev")
+    runtimeOnlyNonPublishable("com.github.GTNewHorizons:Backhand:1.9.2:dev")
     runtimeOnlyNonPublishable("com.github.GTNewHorizons:Baubles-Expanded:2.3.2-GTNH:dev")
     runtimeOnlyNonPublishable("net.gobbob.mobends:EvenMoBends:0.0.4:dev")
     //runtimeOnlyNonPublishable(rfg.deobf("curse.maven:ivtoolkit-224535:2294442"))
     //runtimeOnlyNonPublishable(rfg.deobf("curse.maven:psychedelicraft-legacy-1256222:6547962"))
 
     // Compile + runtime
-    devOnlyNonPublishable("com.github.GTNewHorizons:NotEnoughItems:2.9.32-GTNH:dev")
-    devOnlyNonPublishable("com.github.GTNewHorizons:AdventureBackpack2:1.5.3-GTNH:dev")
-    devOnlyNonPublishable("com.github.GTNewHorizons:Angelica:2.2.54:dev")
-    devOnlyNonPublishable("ganymedes01.etfuturum:Et-Futurum-Requiem:2.7.9-GTNH:dev")
+    devOnlyNonPublishable("com.github.GTNewHorizons:NotEnoughItems:2.9.35-GTNH:dev")
+    devOnlyNonPublishable("com.github.GTNewHorizons:AdventureBackpack2:1.5.4-GTNH:dev")
+    devOnlyNonPublishable("com.github.GTNewHorizons:Angelica:2.2.59:dev")
+    devOnlyNonPublishable("ganymedes01.etfuturum:Et-Futurum-Requiem:2.7.10-GTNH:dev")
     devOnlyNonPublishable("com.hfstudio:doabarrelroll:1.1.0:dev")
     devOnlyNonPublishable(rfg.deobf("maven.modrinth:dynamic-surroundings-unofficial-1.7.10:1.0.10.0"))
     devOnlyNonPublishable(rfg.deobf("curse.maven:shoulder-surfing-reloaded-243190:4635415"))
@@ -72,7 +72,7 @@ dependencies {
     //devOnlyNonPublishable(rfg.deobf("curse.maven:cofh-core-69162:2388750"))
 
     // Hard deps
-    implementation("com.github.GTNewHorizons:GTNHLib:0.12.18:dev")
+    implementation("com.github.GTNewHorizons:GTNHLib:0.12.21:dev")
     implementation("industries.angelic.angellib:AngelLib:1.0.4:dev")
 
     // Keep the shared pre-init protocol compatible with EFR's bundled MCLib.
