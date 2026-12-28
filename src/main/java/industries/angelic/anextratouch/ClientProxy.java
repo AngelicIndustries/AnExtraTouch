@@ -3,10 +3,12 @@ package industries.angelic.anextratouch;
 import net.minecraftforge.client.ClientCommandHandler;
 import net.minecraftforge.common.MinecraftForge;
 
+import cpw.mods.fml.client.event.ConfigChangedEvent;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.event.FMLInitializationEvent;
 import cpw.mods.fml.common.event.FMLPostInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
+import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import industries.angelic.anextratouch.commands.CommandSound;
 import industries.angelic.anextratouch.handlers.client.ClientHandler;
 import industries.angelic.anextratouch.handlers.client.ItemSoundHandler;
@@ -39,6 +41,9 @@ public class ClientProxy extends CommonProxy {
     @Override
     public void preInit(FMLPreInitializationEvent event) {
         super.preInit(event);
+        FMLCommonHandler.instance()
+            .bus()
+            .register(this);
         AnExtraTouch.vic = new VarInstanceClient();
     }
 
@@ -114,4 +119,11 @@ public class ClientProxy extends CommonProxy {
         ThermalEffectsManager.INSTANCE.onConfigReload();
     }
 
+    // The native Done button handles its named config. Generic editors send a file-wide event.
+    @SubscribeEvent
+    public void onConfigChanged(ConfigChangedEvent.PostConfigChangedEvent event) {
+        if (!AnExtraTouch.MODID.equals(event.modID) || event.configID != null) return;
+        Config.sync(false);
+        onConfigReload();
+    }
 }

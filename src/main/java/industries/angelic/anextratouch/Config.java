@@ -312,6 +312,10 @@ public class Config {
 
     public static void loadConfig(File configFile, boolean save) {
         config = new Configuration(configFile);
+        sync(save);
+    }
+
+    static void sync(boolean save) {
 
         try {
             // general
