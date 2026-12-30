@@ -781,7 +781,8 @@ public class Config {
                 waterSplashFallbackColor,
                 0,
                 0xFFFFFF,
-                "Fallback splash tint (hex RGB) used when the water_still texture has no color information (vanilla 1.7.10 ships it as grayscale). Modulated by the biome's water color multiplier and the texture's luminance. Default 0x3F76E4 matches modern Minecraft water. Set to 0xFFFFFF to disable the fallback (splashes appear grey in untinted biomes).");
+                "Tint for splashes when the water texture is grayscale. White disables the fallback tint.",
+                "anextratouch.config.waterSplashFallbackColor");
             waterCascadeEnabled = config.getBoolean(
                 "waterCascadeEnabled",
                 Categories.waterSplash,

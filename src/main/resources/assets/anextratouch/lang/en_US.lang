@@ -55,3 +55,5 @@ key.anextratouch.free_look=Free Look
 key.categories.anextratouch=An Extra Touch
 
 anextratouch.configgui.menu.sounds.extra_sounds=Extra Sounds
+anextratouch.config.waterSplashFallbackColor=Fallback splash color
+anextratouch.config.waterSplashFallbackColor.tooltip=Tint for splashes when the water texture is grayscale. Biome water color still applies. Choose white to disable the fallback tint.

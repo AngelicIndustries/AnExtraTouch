@@ -3,6 +3,7 @@ package industries.angelic.anextratouch;
 import net.minecraftforge.client.ClientCommandHandler;
 import net.minecraftforge.common.MinecraftForge;
 
+import cpw.mods.fml.client.config.GuiConfigEntries;
 import cpw.mods.fml.client.event.ConfigChangedEvent;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.event.FMLInitializationEvent;
@@ -41,6 +42,7 @@ public class ClientProxy extends CommonProxy {
     @Override
     public void preInit(FMLPreInitializationEvent event) {
         super.preInit(event);
+        registerSplashPicker();
         FMLCommonHandler.instance()
             .bus()
             .register(this);
@@ -112,11 +114,26 @@ public class ClientProxy extends CommonProxy {
     @Override
     public void onConfigReload() {
         super.onConfigReload();
+        registerSplashPicker();
         AnExtraTouch.vic.populateListsFromConfig();
         WaterCascadeManager.INSTANCE.onConfigReload();
         WaterWaveManager.INSTANCE.onConfigReload();
         ItemSoundHandler.INSTANCE.onConfigReload();
         ThermalEffectsManager.INSTANCE.onConfigReload();
+    }
+
+    // The reload command can replace the Forge configuration.
+    private static void registerSplashPicker() {
+        try {
+            Config.getRawConfig()
+                .getCategory(Config.Categories.waterSplash)
+                .get("waterSplashFallbackColor")
+                .setConfigEntryClass(
+                    Class.forName("industries.angelic.angellib.gui.ColorEntry$Rgb")
+                        .asSubclass(GuiConfigEntries.IConfigEntry.class));
+        } catch (ClassNotFoundException | LinkageError unavailable) {
+            // Older AngelLib versions keep Forge's integer editor.
+        }
     }
 
     // The native Done button handles its named config. Generic editors send a file-wide event.
