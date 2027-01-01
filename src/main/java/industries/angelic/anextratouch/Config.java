@@ -315,7 +315,12 @@ public class Config {
         sync(save);
     }
 
-    static void sync(boolean save) {
+    /** Apply the current values without replacing the configuration held by other editors. */
+    public static void applyChanges() {
+        sync(false);
+    }
+
+    private static void sync(boolean save) {
 
         try {
             // general

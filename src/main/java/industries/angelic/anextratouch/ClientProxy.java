@@ -140,7 +140,7 @@ public class ClientProxy extends CommonProxy {
     @SubscribeEvent
     public void onConfigChanged(ConfigChangedEvent.PostConfigChangedEvent event) {
         if (!AnExtraTouch.MODID.equals(event.modID) || event.configID != null) return;
-        Config.sync(false);
+        Config.applyChanges();
         onConfigReload();
     }
 }

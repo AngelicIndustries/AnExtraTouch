@@ -69,7 +69,7 @@ public class GuiFactory implements IModGuiFactory {
                 AnExtraTouch.debug("Saving config");
                 Config.getRawConfig()
                     .save();
-                Config.loadConfig(AnExtraTouch.confFile);
+                Config.applyChanges();
                 AnExtraTouch.proxy.onConfigReload();
             }
         }
