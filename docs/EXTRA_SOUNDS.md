@@ -54,7 +54,8 @@ alias handling for AET definitions only.
 
 Items still without a mapping get a guessed family (`ModdedItemSounds`). Ore dictionary
 names are checked first, then whole words of the unlocalized name and the registry name,
-without the mod id. The last word that names a kind of item wins, so an iron key is a key;
+without the mod id. Upgrades, cards and batteries count wherever the word is. Otherwise the
+last word that names a kind of item wins, so an iron key is a key;
 gears, rods, plates and tools then follow a wood, stone, plastic or leather material.
 Food words only count on `ItemFood`; other food uses `meat` if wolves like it, else
 `food_dry`, and drinks use `potion`. Display names are ignored, since they change with

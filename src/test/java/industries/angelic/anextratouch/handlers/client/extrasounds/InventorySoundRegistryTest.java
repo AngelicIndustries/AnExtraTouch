@@ -188,6 +188,31 @@ public class InventorySoundRegistryTest {
     }
 
     @Test
+    public void gemsAreMaterials() throws Exception {
+        assertFamily("dust", "dustDiamond");
+        assertFamily("dust", "dustCertusQuartz");
+        assertFamily("gear.iron", "dagger.diamond");
+        assertFamily("metal", "gemDiamond");
+        assertFamily("metal", "itemPartIndustrialDiamond");
+        assertFamily("metal", "quartz");
+        ModdedItemSounds.oreNames = stack -> Collections.singletonList("dustNetherQuartz");
+        assertFamily("dust", "metal");
+    }
+
+    @Test
+    public void partsKeepTheirSoundWhateverTheyAreFor() throws Exception {
+        for (String name : new String[] { "ItemMaterial.CardOreFilter", "magnetCard", "upgrade.diamond", "upgrade.ruby",
+            "toolupgrade.drill_waterproof", "toolupgrade.revolver_bayonet", "itemupgradekit", "batteryCrystal",
+            "itemExistingItemFilter" }) {
+            assertFamily("metal_bits", name);
+        }
+        assertFamily(null, "cardinal");
+        assertFamily("metal", "clusterMissile");
+        assertFamily("gear.iron", "oreFinder");
+        assertFamily("piece", named("Mekanism:Polyethene", new Item().setUnlocalizedName("PlaStick")));
+    }
+
+    @Test
     public void wordsInsideOtherWordsDoNotCount() throws Exception {
         for (String name : new String[] { "squash", "rabbitcooked", "marigold", "gelatin", "stool", "horseshoe",
             "eggshell", "spring", "monkey", "widget", "mysteryBox", "wirelessReceiver", "pocketSquid", "fishingNet",
