@@ -1,15 +1,14 @@
 import org.gradle.api.publish.PublishingExtension
 import org.gradle.api.publish.maven.MavenPublication
 
-val clientOnlyModIds = listOf(
-    "angelica",
-    "shouldersurfing",
-    "doabarrelroll"
-)
-
 tasks.withType<JavaExec>().configureEach {
     if (name.startsWith("runServer")) {
         doFirst("stripClientOnlyMods") {
+            val clientOnlyModIds = listOf(
+                "angelica",
+                "shouldersurfing",
+                "doabarrelroll"
+            )
             classpath = classpath.filter { file ->
                 clientOnlyModIds.none { modId -> file.name.contains(modId, ignoreCase = true) }
             }
@@ -43,11 +42,10 @@ extensions.configure<PublishingExtension> {
 }
 
 // A running JVM keeps ZIP offsets cached. Never let a later build rewrite its mod jar.
-val runtimeJarRoot = layout.projectDirectory.dir(".gradle/runtime-jars").asFile
-val builtJars = layout.buildDirectory.dir("libs").get().asFile
-
 tasks.withType<JavaExec>().configureEach {
     if (name.startsWith("runClient") || name.startsWith("runServer")) {
+        val runtimeJarRoot = layout.projectDirectory.dir(".gradle/runtime-jars").asFile
+        val builtJars = layout.buildDirectory.dir("libs").get().asFile
         val isolatedClasspath = objects.fileCollection()
         doFirst("snapshotRuntimeJars") {
             val currentFiles = classpath.files
