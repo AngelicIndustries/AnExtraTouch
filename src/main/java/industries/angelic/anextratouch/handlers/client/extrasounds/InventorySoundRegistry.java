@@ -125,13 +125,10 @@ public final class InventorySoundRegistry {
             ((ItemArmor) item).getArmorMaterial()
                 .name());
         Category resolved = ItemSoundRegistry.resolve(stack);
+        if (resolved.inventoryFamily != null) return category(resolved.inventoryFamily);
         switch (resolved) {
             case NONE:
                 return ExtraSounds.id("muted");
-            case POTION:
-                return ExtraSounds.id("item.category.potion");
-            case BOOK:
-                return ExtraSounds.id("item.category.paper");
             case BOW:
             case CROSSBOW:
                 return gear("generic");
@@ -144,27 +141,6 @@ public final class InventorySoundRegistry {
                 return gear(
                     item instanceof ItemTool ? ((ItemTool) item).getToolMaterialName()
                         : item instanceof ItemHoe ? ((ItemHoe) item).getToolMaterialName() : "IRON");
-            case METAL:
-            case METAL_BITS:
-            case METAL_SHEETS:
-            case LOOSE_METAL:
-            case DUST:
-            case WOOD:
-            case STONE:
-            case PIECE:
-            case LEATHER:
-            case RING:
-            case AMULET:
-            case PAPER:
-            case EGG:
-            case MEAT:
-            case FRUIT:
-            case BOWL:
-            case CRUNCHY_DRY:
-            case FOOD_DRY:
-            case KEYS:
-            case ARROW:
-                return family(resolved);
             default:
                 return utility(stack);
         }
@@ -184,62 +160,13 @@ public final class InventorySoundRegistry {
         if (item instanceof ItemFishingRod || item instanceof ItemCarrotOnAStick) return gear("generic");
         if (item instanceof ItemSoup) return category("bowl");
         if (item instanceof ItemEgg) return category("egg");
-        if (item instanceof ItemMonsterPlacer) return category("egg");
+        if (item instanceof ItemMonsterPlacer) return category("wet_slippery");
         if (item instanceof ItemBucket) return category("bucket");
         if (item instanceof ItemExpBottle) return category("potion");
-        ResourceLocation family = family(ModdedItemSounds.family(stack));
-        return family == null ? ExtraSounds.id("item.pickup") : family;
-    }
-
-    /** Inventory sound event for a configured or inferred material family; null for non-family categories. */
-    private static ResourceLocation family(Category category) {
-        if (category == null) return null;
-        switch (category) {
-            case METAL:
-                return category("metal");
-            case METAL_BITS:
-                return category("metal_bits");
-            case METAL_SHEETS:
-                return category("metal_sheets");
-            case LOOSE_METAL:
-                return category("loose_metal");
-            case DUST:
-                return category("dust");
-            case WOOD:
-                return category("wood");
-            case STONE:
-                return category("stone");
-            case PIECE:
-                return category("piece");
-            case LEATHER:
-                return category("gear.leather");
-            case RING:
-                return category("ring");
-            case AMULET:
-                return category("amulet");
-            case PAPER:
-                return category("paper");
-            case EGG:
-                return category("egg");
-            case MEAT:
-                return category("meat");
-            case FRUIT:
-                return category("fruit");
-            case BOWL:
-                return category("bowl");
-            case CRUNCHY_DRY:
-                return category("crunchy_dry");
-            case FOOD_DRY:
-                return category("food_dry");
-            case KEYS:
-                return category("keys");
-            case ARROW:
-                return category("arrow");
-            case TOOL:
-                return gear("IRON");
-            default:
-                return null;
-        }
+        // An explicit utility override asks for the generic cue, so don't guess.
+        Category guessed = ItemSoundRegistry.override(stack) == null ? ModdedItemSounds.family(stack) : null;
+        if (guessed == null) return ExtraSounds.id("item.pickup");
+        return guessed.inventoryFamily == null ? gear("IRON") : category(guessed.inventoryFamily);
     }
 
     private static ResourceLocation category(String name) {

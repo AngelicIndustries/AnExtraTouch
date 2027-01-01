@@ -248,27 +248,9 @@ public final class ItemSoundHandler {
                 sound = "pageflip";
                 volume = 1.0F;
                 break;
-            case METAL:
-            case METAL_BITS:
-            case METAL_SHEETS:
-            case LOOSE_METAL:
-            case DUST:
-            case WOOD:
-            case STONE:
-            case PIECE:
-            case LEATHER:
-            case RING:
-            case AMULET:
-            case PAPER:
-            case EGG:
-            case MEAT:
-            case FRUIT:
-            case BOWL:
-            case CRUNCHY_DRY:
-            case FOOD_DRY:
-            case KEYS:
-            case ARROW:
-            case UTILITY:
+            case NONE:
+                return;
+            default: // UTILITY and the inventory families
                 if (stack.getItem() instanceof ItemBlock) {
                     if (Config.itemBlockEquipSoundsEnabled) {
                         Block block = Block.getBlockFromItem(stack.getItem());
@@ -285,8 +267,6 @@ public final class ItemSoundHandler {
                 sound = "item.utility.equip";
                 volume = 0.3F;
                 break;
-            default:
-                return;
         }
         play(entity, sound, volume * Config.itemEquipVolume, 0.8F, 1.2F);
     }

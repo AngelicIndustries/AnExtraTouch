@@ -52,19 +52,17 @@ As in vanilla sounds.json, use `"replace": true` when replacing an existing even
 AET supports namespaced event aliases with volume and pitch, repairing 1.7.10's
 alias handling for AET definitions only.
 
-Items still without a mapping are matched by their registry name, unlocalized name
-and display name (English or the active language): ingots, gears, rods and crystals
-use the metal family; nuggets, wires, circuits and small metal parts use
-`metal_bits`; plates and sheets use `metal_sheets`; ore clumps and crushed ore use
-`loose_metal`; dusts and powders use `dust`. Wooden, stone, plastic and leather
-parts use `wood`, `stone`, `piece` and `gear.leather`; conduits, pipes, motors,
-engines, magnets and gun parts use `metal`, while tools and machines use the iron
-gear cue. Rings, amulets, paper items, books/manuals/patterns, keys, arrows and
-darts, eggs, common food words, gliders and wings use their own families. Unknown
-items keep the generic pickup cue. `itemSoundOverrides` accepts these families as
-categories (for example `ThermalFoundation:material@4=metal` or
-`modid:ingot=metal_bits`) to set the inventory family explicitly for an item or
-metadata; explicit pack events still win.
+Items still without a mapping get a guessed family (`ModdedItemSounds`). Ore dictionary
+names are checked first, then whole words of the unlocalized name and the registry name,
+without the mod id. The last word that names a kind of item wins, so an iron key is a key;
+gears, rods, plates and tools then follow a wood, stone, plastic or leather material.
+Food words only count on `ItemFood`; other food uses `meat` if wolves like it, else
+`food_dry`, and drinks use `potion`. Display names are ignored, since they change with
+the language and anvil renames. Items without a match keep the generic pickup cue.
+
+`itemSoundOverrides` accepts the families as categories, for example
+`ThermalFoundation:material@4=metal`. `utility` turns the guess off for an item.
+Explicit pack events still win over both.
 
 EFR items reuse these modern definitions through a namespace/name translation.
 For example, `etfuturum:mutton_raw` uses `item.pickup.minecraft.mutton`, while raw
