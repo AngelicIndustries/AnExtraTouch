@@ -29,6 +29,7 @@ import net.minecraft.item.ItemHoe;
 import net.minecraft.item.ItemLead;
 import net.minecraft.item.ItemMap;
 import net.minecraft.item.ItemMinecart;
+import net.minecraft.item.ItemMonsterPlacer;
 import net.minecraft.item.ItemNameTag;
 import net.minecraft.item.ItemRecord;
 import net.minecraft.item.ItemSaddle;
@@ -43,6 +44,7 @@ import net.minecraftforge.fluids.FluidRegistry;
 
 import industries.angelic.anextratouch.compat.EfrInventoryCompat;
 import industries.angelic.anextratouch.handlers.client.ItemSoundRegistry;
+import industries.angelic.anextratouch.handlers.client.ItemSoundRegistry.Category;
 import industries.angelic.anextratouch.mixins.early.minecraft.AccessorExtraItemDoor;
 import industries.angelic.anextratouch.mixins.early.minecraft.AccessorExtraSoundHandler;
 
@@ -125,13 +127,11 @@ public final class InventorySoundRegistry {
         if (item instanceof ItemArmor) return gear(
             ((ItemArmor) item).getArmorMaterial()
                 .name());
-        switch (ItemSoundRegistry.resolve(stack)) {
+        Category resolved = ItemSoundRegistry.resolve(stack);
+        if (resolved.inventoryFamily != null) return category(resolved.inventoryFamily);
+        switch (resolved) {
             case NONE:
                 return ExtraSounds.id("muted");
-            case POTION:
-                return ExtraSounds.id("item.category.potion");
-            case BOOK:
-                return ExtraSounds.id("item.category.paper");
             case BOW:
             case CROSSBOW:
                 return gear("generic");
@@ -145,11 +145,12 @@ public final class InventorySoundRegistry {
                     item instanceof ItemTool ? ((ItemTool) item).getToolMaterialName()
                         : item instanceof ItemHoe ? ((ItemHoe) item).getToolMaterialName() : "IRON");
             default:
-                return utility(item);
+                return utility(stack);
         }
     }
 
-    private static ResourceLocation utility(Item item) {
+    private static ResourceLocation utility(ItemStack stack) {
+        Item item = stack.getItem();
         // These families are generated at runtime upstream, not listed in its sounds.json.
         if (item instanceof ItemBoat) return category("boat");
         if (item instanceof ItemMinecart) return category("minecart");
@@ -162,10 +163,14 @@ public final class InventorySoundRegistry {
         if (item instanceof ItemFishingRod || item instanceof ItemCarrotOnAStick) return gear("generic");
         if (item instanceof ItemSoup) return category("bowl");
         if (item instanceof ItemEgg) return category("egg");
+        if (item instanceof ItemMonsterPlacer) return category("wet_slippery");
         if (item instanceof ItemBucket) return category("bucket");
         if (item instanceof ItemExpBottle) return category("potion");
         if (item instanceof ItemDoor) return door(((AccessorExtraItemDoor) item).anextratouch$material());
-        return ExtraSounds.id("item.pickup");
+        // An explicit utility override asks for the generic cue, so don't guess.
+        Category guessed = ItemSoundRegistry.override(stack) == null ? ModdedItemSounds.family(stack) : null;
+        if (guessed == null) return ExtraSounds.id("item.pickup");
+        return guessed.inventoryFamily == null ? gear("IRON") : category(guessed.inventoryFamily);
     }
 
     /** A door item is no block item, so it sounds like the door it places, by the material it was made with. */

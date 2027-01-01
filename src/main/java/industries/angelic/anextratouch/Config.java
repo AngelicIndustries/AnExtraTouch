@@ -613,7 +613,7 @@ public class Config {
                 "itemSoundOverrides",
                 Categories.itemSounds,
                 new String[0],
-                "Item category overrides: modid:item=category or modid:item@metadata=category. Categories: sword, axe, tool, bow, crossbow, shield, potion, book, utility, none. Example: modid:hammer=axe. Exact metadata wins over whole-item rules; last duplicate wins. Damageable items use metadata 0 so wear does not change categories. none silences the item. Mowzie's Mobs' blowgun is utility and Battlegear's maces and war axes axe by default. Changes apply when saved.");
+                "Item category overrides: modid:item=category or modid:item@metadata=category. Categories: sword, axe, tool, bow, crossbow, shield, potion, book, utility, metal, metal_bits, metal_sheets, loose_metal, dust, wood, stone, piece, leather, ring, amulet, paper, egg, wet_slippery, meat, fruit, bowl, crunchy_dry, food_dry, keys, arrow, none. The categories from metal on only change the inventory sound; held, they sound like utility. Examples: modid:hammer=axe, modid:material@4=metal_sheets. Exact metadata wins over whole-item rules; last duplicate wins. Damageable items use metadata 0 so wear does not change categories. none silences the item. Other modded items get an inventory sound guessed from their ore dictionary names and ids; utility turns that off for an item. Mowzie's Mobs' blowgun is utility and Battlegear's maces and war axes axe by default. Changes apply when saved.");
 
             // steam and lava jets
             steamEnabled = config.getBoolean(

@@ -248,7 +248,9 @@ public final class ItemSoundHandler {
                 sound = "pageflip";
                 volume = 1.0F;
                 break;
-            case UTILITY:
+            case NONE:
+                return;
+            default: // UTILITY and the inventory families
                 if (stack.getItem() instanceof ItemBlock) {
                     if (Config.itemBlockEquipSoundsEnabled) {
                         Block block = Block.getBlockFromItem(stack.getItem());
@@ -265,8 +267,6 @@ public final class ItemSoundHandler {
                 sound = "item.utility.equip";
                 volume = 0.3F;
                 break;
-            default:
-                return;
         }
         play(entity, sound, volume * Config.itemEquipVolume, 0.8F, 1.2F);
     }

@@ -29,6 +29,7 @@ import industries.angelic.anextratouch.AnExtraTouch;
 public final class ItemSoundRegistry {
 
     public enum Category {
+
         NONE,
         SWORD,
         AXE,
@@ -36,9 +37,42 @@ public final class ItemSoundRegistry {
         BOW,
         CROSSBOW,
         SHIELD,
-        POTION,
-        BOOK,
-        UTILITY
+        POTION("potion"),
+        BOOK("paper"),
+        UTILITY,
+        // Inventory sound families. Held, these sound like UTILITY.
+        METAL("metal"),
+        METAL_BITS("metal_bits"),
+        METAL_SHEETS("metal_sheets"),
+        LOOSE_METAL("loose_metal"),
+        DUST("dust"),
+        WOOD("wood"),
+        STONE("stone"),
+        PIECE("piece"),
+        LEATHER("gear.leather"),
+        RING("ring"),
+        AMULET("amulet"),
+        PAPER("paper"),
+        EGG("egg"),
+        WET_SLIPPERY("wet_slippery"),
+        MEAT("meat"),
+        FRUIT("fruit"),
+        BOWL("bowl"),
+        CRUNCHY_DRY("crunchy_dry"),
+        FOOD_DRY("food_dry"),
+        KEYS("keys"),
+        ARROW("arrow");
+
+        /** Inventory sound under item.category, or null if it depends on the item. */
+        public final String inventoryFamily;
+
+        Category() {
+            this(null);
+        }
+
+        Category(String inventoryFamily) {
+            this.inventoryFamily = inventoryFamily;
+        }
     }
 
     private static volatile Registry registry = Registry.EMPTY;
@@ -50,20 +84,23 @@ public final class ItemSoundRegistry {
             return Category.NONE;
         }
 
-        String name = itemName(stack.getItem());
-        if (name == null) {
+        if (itemName(stack.getItem()) == null) {
             return Category.NONE;
         }
 
+        Category category = override(stack);
+        return category == null ? classify(stack) : category;
+    }
+
+    /** The configured or built-in override for an item, or null if it has none. */
+    public static Category override(ItemStack stack) {
+        String name = itemName(stack.getItem());
         Registry current = registry;
         Category category = current.exact.get(new MetaKey(name, stackMetadata(stack)));
         if (category == null) {
             category = current.wildcard.get(name);
         }
-        if (category != null) {
-            return category;
-        }
-        return classify(stack);
+        return category;
     }
 
     /** Replaces all overrides atomically. Invalid entries are ignored. */
