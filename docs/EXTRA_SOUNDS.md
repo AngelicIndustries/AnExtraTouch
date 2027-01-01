@@ -65,6 +65,13 @@ the language and anvil renames. Items without a match keep the generic pickup cu
 `ThermalFoundation:material@4=metal`. `utility` turns the guess off for an item.
 Explicit pack events still win over both.
 
+Armor uses its equip category (see `ARMOR_SOUNDS.md`), so `armorCategoryOverrides`,
+`armorNameRules` and `armorDefaultCategory` also set its inventory sound. `none` only
+mutes equipping. `itemSoundOverrides` wins over these in the inventory.
+
+Swords and tools use their tool material. Custom materials sound like wood, stone or
+diamond when their name has such a word (any gem counts as diamond), else like iron.
+
 EFR items reuse these modern definitions through a namespace/name translation.
 For example, `etfuturum:mutton_raw` uses `item.pickup.minecraft.mutton`, while raw
 ore and dye metadata translate to individual modern items. Existing EFR-specific

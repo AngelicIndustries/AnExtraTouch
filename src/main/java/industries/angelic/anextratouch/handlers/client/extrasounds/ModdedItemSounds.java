@@ -23,6 +23,7 @@ import industries.angelic.anextratouch.handlers.client.ItemSoundRegistry.Categor
  */
 final class ModdedItemSounds {
 
+    private static final String GEMS = "diamond emerald ruby sapphire amethyst topaz peridot quartz";
     private static final Pattern WORD_BREAK = Pattern
         .compile("[^A-Za-z]+|(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])");
     private static final Pattern SEGMENT_BREAK = Pattern.compile("[.:/|]");
@@ -53,6 +54,7 @@ final class ModdedItemSounds {
         put(FORMS, Category.LOOSE_METAL, "ore clump crushed cluster");
         put(FORMS, Category.DUST, "dust powder ash flour salt sulfur sulphur saltpeter niter dye seed string feather");
         put(FORMS, Category.WOOD, "stick plank handle");
+        put(FORMS, Category.LEATHER, "backpack pouch");
         put(FORMS, Category.RING, "ring");
         put(FORMS, Category.AMULET, "amulet pendant necklace");
         put(
@@ -77,8 +79,8 @@ final class ModdedItemSounds {
             MATERIALS,
             Category.METAL,
             "iron gold golden copper tin lead silver bronze brass steel nickel aluminum aluminium zinc electrum"
-                + " invar platinum titanium tungsten cobalt osmium iridium uranium uran thorium plutonium"
-                + " diamond emerald ruby sapphire amethyst topaz peridot quartz");
+                + " invar platinum titanium tungsten cobalt osmium iridium uranium uran thorium plutonium");
+        put(MATERIALS, Category.METAL, GEMS);
 
         put(FOODS, Category.CRUNCHY_DRY, "cookie biscuit cracker pretzel chip crisp carrot potato");
         put(FOODS, Category.BOWL, "soup stew chowder porridge curry salad bowl");
@@ -116,6 +118,14 @@ final class ModdedItemSounds {
         // The unlocalized name usually tells subtypes apart, the registry name doesn't.
         Category category = classify(unlocalized);
         return category == null ? classify(registry) : category;
+    }
+
+    /** The vanilla tool material that a mod's own one sounds like. */
+    static String toolMaterial(String name) {
+        List<String> words = words(name, "");
+        for (String gem : GEMS.split(" ")) if (words.contains(gem)) return "diamond";
+        Category material = last(MATERIALS, words);
+        return material == Category.WOOD ? "wood" : material == Category.STONE ? "stone" : "iron";
     }
 
     private static Category food(ItemStack stack, ItemFood food, List<String> unlocalized, List<String> registry) {

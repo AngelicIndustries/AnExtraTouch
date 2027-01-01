@@ -42,6 +42,7 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.fluids.FluidRegistry;
 
+import industries.angelic.anextratouch.AnExtraTouch;
 import industries.angelic.anextratouch.compat.EfrInventoryCompat;
 import industries.angelic.anextratouch.handlers.client.ItemSoundRegistry;
 import industries.angelic.anextratouch.handlers.client.ItemSoundRegistry.Category;
@@ -124,9 +125,12 @@ public final class InventorySoundRegistry {
                 EfrInventoryCompat.blockSound(block, metadata)
                     .getStepResourcePath());
         }
-        if (item instanceof ItemArmor) return gear(
-            ((ItemArmor) item).getArmorMaterial()
-                .name());
+        if (item instanceof ItemArmor armor && ItemSoundRegistry.override(stack) == null) {
+            return armor(
+                AnExtraTouch.vic.armor.resolveArmorCategory(stack),
+                armor.getArmorMaterial()
+                    .name());
+        }
         Category resolved = ItemSoundRegistry.resolve(stack);
         if (resolved.inventoryFamily != null) return category(resolved.inventoryFamily);
         switch (resolved) {
@@ -138,10 +142,10 @@ public final class InventorySoundRegistry {
             case SHIELD:
                 return gear("IRON");
             case SWORD:
-                return gear(item instanceof ItemSword ? ((ItemSword) item).getToolMaterialName() : "IRON");
+                return tool(item instanceof ItemSword ? ((ItemSword) item).getToolMaterialName() : "IRON");
             case AXE:
             case TOOL:
-                return gear(
+                return tool(
                     item instanceof ItemTool ? ((ItemTool) item).getToolMaterialName()
                         : item instanceof ItemHoe ? ((ItemHoe) item).getToolMaterialName() : "IRON");
             default:
@@ -171,6 +175,37 @@ public final class InventorySoundRegistry {
         Category guessed = ItemSoundRegistry.override(stack) == null ? ModdedItemSounds.family(stack) : null;
         if (guessed == null) return ExtraSounds.id("item.pickup");
         return guessed.inventoryFamily == null ? gear("IRON") : category(guessed.inventoryFamily);
+    }
+
+    /** Mods name their own tool materials. Those without a known word in the name are mostly metals. */
+    static ResourceLocation tool(String material) {
+        ResourceLocation known = gear(material);
+        return known.equals(gear("generic")) ? gear(ModdedItemSounds.toolMaterial(material)) : known;
+    }
+
+    /** Armor sounds in the inventory like the category it equips with, so both follow the same config. */
+    static ResourceLocation armor(String category, String material) {
+        switch (category) {
+            case "light":
+                return gear("leather");
+            case "medium":
+                return gear("chain");
+            case "crystal":
+                return gear("diamond");
+            case "netherite":
+            case "turtle":
+                return category("gear." + category);
+            case "generic":
+                return gear("generic");
+            case "heavy":
+                // Also the default, so keep the materials that have a sound of their own.
+                if ("gold".equalsIgnoreCase(material) || "wood".equalsIgnoreCase(material)
+                    || "stone".equalsIgnoreCase(material)) return gear(material);
+                return gear("iron");
+            default:
+                // "none" only mutes equipping, and elytra has no inventory family.
+                return gear(material);
+        }
     }
 
     /** A door item is no block item, so it sounds like the door it places, by the material it was made with. */

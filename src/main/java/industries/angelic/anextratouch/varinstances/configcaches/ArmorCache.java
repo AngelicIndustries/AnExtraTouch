@@ -45,6 +45,13 @@ public class ArmorCache {
         BUILT_IN_CATEGORIES.put("TwilightForest:item.critter", "none");
         BUILT_IN_CATEGORIES.put("TwilightForest:item.plateNaga", "light");
         BUILT_IN_CATEGORIES.put("TwilightForest:item.legsNaga", "light");
+        // Fur, not the default heavy.
+        for (String piece : new String[] { "Helm", "Plate", "Legs", "Boots" }) {
+            BUILT_IN_CATEGORIES.put("TwilightForest:item.arctic" + piece, "light");
+            BUILT_IN_CATEGORIES.put("TwilightForest:item.yeti" + piece, "light");
+        }
+        // Armor in code, so that it can be worn while sleeping.
+        BUILT_IN_CATEGORIES.put("OpenBlocks:sleepingBag", "light");
         for (int mask = 1; mask <= 5; mask++) BUILT_IN_CATEGORIES.put("mowziesmobs:barakoaMask" + mask, "turtle");
         for (String piece : new String[] { "Head", "Chest", "Legs", "Boots" })
             BUILT_IN_CATEGORIES.put("MutantCreatures:item.skeleArmor" + piece, "turtle");

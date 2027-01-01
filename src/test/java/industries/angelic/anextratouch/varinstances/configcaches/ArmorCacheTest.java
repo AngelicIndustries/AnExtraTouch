@@ -37,6 +37,21 @@ public class ArmorCacheTest {
     }
 
     @Test
+    public void twilightForestFurArmorIsLight() throws Exception {
+        Method register = Item.itemRegistry.getClass()
+            .getDeclaredMethod("addObjectRaw", int.class, String.class, Object.class);
+        register.setAccessible(true);
+        int id = 31700;
+        for (String set : new String[] { "arctic", "yeti" }) {
+            for (String piece : new String[] { "Helm", "Plate", "Legs", "Boots" }) {
+                Item item = new ItemArmor(ItemArmor.ArmorMaterial.IRON, 0, 0);
+                register.invoke(Item.itemRegistry, id++, "TwilightForest:item." + set + piece, item);
+                assertEquals("light", defaults().resolveArmorCategory(new ItemStack(item)));
+            }
+        }
+    }
+
+    @Test
     public void twilightForestCrittersOnTheHeadStaySilentUnlessConfigured() throws Exception {
         Item critter = new Item().setUnlocalizedName("critter");
         Method register = Item.itemRegistry.getClass()

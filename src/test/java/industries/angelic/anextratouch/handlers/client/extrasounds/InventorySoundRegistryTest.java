@@ -11,6 +11,7 @@ import java.util.Collections;
 import net.minecraft.block.material.Material;
 import net.minecraft.item.EnumAction;
 import net.minecraft.item.Item;
+import net.minecraft.item.ItemArmor;
 import net.minecraft.item.ItemBoat;
 import net.minecraft.item.ItemBow;
 import net.minecraft.item.ItemBucket;
@@ -34,7 +35,9 @@ import org.junit.Test;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
+import industries.angelic.anextratouch.AnExtraTouch;
 import industries.angelic.anextratouch.handlers.client.ItemSoundRegistry;
+import industries.angelic.anextratouch.varinstances.VarInstanceClient;
 
 public class InventorySoundRegistryTest {
 
@@ -45,6 +48,7 @@ public class InventorySoundRegistryTest {
     public void resetOverrides() {
         ItemSoundRegistry.reload(new String[0]);
         ModdedItemSounds.oreNames = stack -> Collections.emptyList();
+        AnExtraTouch.vic = null;
     }
 
     private ItemStack stack(Item item) throws Exception {
@@ -210,6 +214,50 @@ public class InventorySoundRegistryTest {
         assertFamily("metal", "clusterMissile");
         assertFamily("gear.iron", "oreFinder");
         assertFamily("piece", named("Mekanism:Polyethene", new Item().setUnlocalizedName("PlaStick")));
+    }
+
+    @Test
+    public void armorSoundsLikeItsEquipCategory() throws Exception {
+        String[][] cases = { { "light", "FUR", "leather" }, { "medium", "CHAIN_LEATHER", "chain" },
+            { "heavy", "NETHER", "iron" }, { "heavy", "GOLD", "golden" }, { "heavy", "wood", "wood" },
+            { "heavy", "CLOTH", "iron" }, { "crystal", "DIAMOND", "diamond" }, { "netherite", "X", "netherite" },
+            { "turtle", "IRON", "turtle" }, { "generic", "IRON", "generic" }, { "none", "IRON", "iron" },
+            { "elytra", "X", "generic" } };
+        for (String[] c : cases) {
+            assertEquals(
+                c[0] + " " + c[1],
+                ExtraSounds.id("item.category.gear." + c[2]),
+                InventorySoundRegistry.armor(c[0], c[1]));
+        }
+    }
+
+    @Test
+    public void customToolMaterialsSoundLikeTheirVanillaKind() throws Exception {
+        String[][] cases = { { "NETHER", "iron" }, { "BRONZE", "iron" }, { "IRONWOOD", "iron" },
+            { "CERTUS_QUARTZ", "diamond" }, { "AMETHYST", "diamond" }, { "FLINT", "stone" }, { "HARD_WOOD", "wood" },
+            { "WOOD", "wood" }, { "GOLD", "golden" }, { "EMERALD", "diamond" } };
+        for (String[] c : cases) {
+            assertEquals(c[0], ExtraSounds.id("item.category.gear." + c[1]), InventorySoundRegistry.tool(c[0]));
+        }
+        assertFamily("gear.generic", stack(new ItemBow()));
+    }
+
+    @Test
+    public void itemOverridesApplyToArmor() throws Exception {
+        AnExtraTouch.vic = new VarInstanceClient();
+        ItemStack stack = stack(new ItemArmor(ItemArmor.ArmorMaterial.IRON, 0, 0));
+        String name = Item.itemRegistry.getNameForObject(stack.getItem());
+        assertFamily("gear.iron", stack);
+        ItemSoundRegistry.reload(new String[] { name + "=leather" });
+        assertFamily("gear.leather", stack);
+        ItemSoundRegistry.reload(new String[] { name + "=none" });
+        assertEquals(ExtraSounds.id("muted"), InventorySoundRegistry.fallback(stack));
+    }
+
+    @Test
+    public void bagsSoundLikeLeather() throws Exception {
+        assertFamily("gear.leather", "backpack");
+        assertFamily("gear.leather", "enderPouch");
     }
 
     @Test
