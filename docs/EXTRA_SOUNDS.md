@@ -52,6 +52,20 @@ As in vanilla sounds.json, use `"replace": true` when replacing an existing even
 AET supports namespaced event aliases with volume and pitch, repairing 1.7.10's
 alias handling for AET definitions only.
 
+Items still without a mapping are matched by their registry name, unlocalized name
+and display name (English or the active language): ingots, gears, rods and crystals
+use the metal family; nuggets, wires, circuits and small metal parts use
+`metal_bits`; plates and sheets use `metal_sheets`; ore clumps and crushed ore use
+`loose_metal`; dusts and powders use `dust`. Wooden, stone, plastic and leather
+parts use `wood`, `stone`, `piece` and `gear.leather`; conduits, pipes, motors,
+engines, magnets and gun parts use `metal`, while tools and machines use the iron
+gear cue. Rings, amulets, paper items, books/manuals/patterns, keys, arrows and
+darts, eggs, common food words, gliders and wings use their own families. Unknown
+items keep the generic pickup cue. `itemSoundOverrides` accepts these families as
+categories (for example `ThermalFoundation:material@4=metal` or
+`modid:ingot=metal_bits`) to set the inventory family explicitly for an item or
+metadata; explicit pack events still win.
+
 EFR items reuse these modern definitions through a namespace/name translation.
 For example, `etfuturum:mutton_raw` uses `item.pickup.minecraft.mutton`, while raw
 ore and dye metadata translate to individual modern items. Existing EFR-specific

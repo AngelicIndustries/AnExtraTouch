@@ -93,4 +93,166 @@ public class InventorySoundRegistryTest {
         ItemSoundRegistry.reload(new String[] { name + "=book" });
         assertEquals(ExtraSounds.id("item.category.paper"), InventorySoundRegistry.fallback(boat));
     }
+
+    private ItemStack named(String unlocalized) throws Exception {
+        return stack(new Item() {
+
+            @Override
+            public String getUnlocalizedName(ItemStack stack) {
+                return unlocalized;
+            }
+        });
+    }
+
+    @Test
+    public void unclassifiedModdedMaterialFormsUseTheirFamilies() throws Exception {
+        assertEquals(
+            ExtraSounds.id("item.category.metal"),
+            InventorySoundRegistry.fallback(named("item.test.ingotCopper")));
+        assertEquals(
+            ExtraSounds.id("item.category.metal_bits"),
+            InventorySoundRegistry.fallback(named("item.test.nuggetIron")));
+        assertEquals(
+            ExtraSounds.id("item.category.metal_sheets"),
+            InventorySoundRegistry.fallback(named("item.test.plateSteel")));
+        assertEquals(
+            ExtraSounds.id("item.category.loose_metal"),
+            InventorySoundRegistry.fallback(named("item.test.clumpIron")));
+        assertEquals(
+            ExtraSounds.id("item.category.dust"),
+            InventorySoundRegistry.fallback(named("item.test.dustUranium")));
+        assertEquals(
+            ExtraSounds.id("item.category.metal"),
+            InventorySoundRegistry.fallback(named("item.test.gearIron")));
+        assertEquals(
+            ExtraSounds.id("item.category.metal"),
+            InventorySoundRegistry.fallback(named("item.test.rodCopper")));
+        assertEquals(
+            ExtraSounds.id("item.category.metal"),
+            InventorySoundRegistry.fallback(named("item.test.crystalCertus")));
+        assertEquals(
+            ExtraSounds.id("item.category.metal_bits"),
+            InventorySoundRegistry.fallback(named("item.test.circuitBasic")));
+        assertEquals(
+            ExtraSounds.id("item.category.wood"),
+            InventorySoundRegistry.fallback(named("item.test.plateWooden")));
+        assertEquals(
+            ExtraSounds.id("item.category.stone"),
+            InventorySoundRegistry.fallback(named("item.test.gearStone")));
+        assertEquals(
+            ExtraSounds.id("item.category.piece"),
+            InventorySoundRegistry.fallback(named("item.test.rodHDPE")));
+    }
+
+    @Test
+    public void unclassifiedModdedItemsUseSpecialFamiliesAndKeepUnknownsGeneric() throws Exception {
+        assertEquals(
+            ExtraSounds.id("item.category.food_dry"),
+            InventorySoundRegistry.fallback(named("item.test.bread")));
+        assertEquals(
+            ExtraSounds.id("item.category.metal_sheets"),
+            InventorySoundRegistry.fallback(named("item.test.foodPlate")));
+        assertEquals(
+            ExtraSounds.id("item.category.crunchy_dry"),
+            InventorySoundRegistry.fallback(named("item.test.cookie")));
+        assertEquals(ExtraSounds.id("item.category.bowl"), InventorySoundRegistry.fallback(named("item.test.soup")));
+        assertEquals(ExtraSounds.id("item.category.meat"), InventorySoundRegistry.fallback(named("item.test.beef")));
+        assertEquals(ExtraSounds.id("item.category.fruit"), InventorySoundRegistry.fallback(named("item.test.berry")));
+        assertEquals(ExtraSounds.id("item.category.egg"), InventorySoundRegistry.fallback(named("item.test.egg")));
+        assertEquals(
+            ExtraSounds.id("item.category.paper"),
+            InventorySoundRegistry.fallback(named("item.test.blueprint")));
+        assertEquals(ExtraSounds.id("item.category.ring"), InventorySoundRegistry.fallback(named("item.test.ring")));
+        assertEquals(
+            ExtraSounds.id("item.category.amulet"),
+            InventorySoundRegistry.fallback(named("item.test.amulet")));
+        assertEquals(
+            ExtraSounds.id("item.category.paper"),
+            InventorySoundRegistry.fallback(named("item.test.templateOnly")));
+        assertEquals(
+            ExtraSounds.id("item.category.keys"),
+            InventorySoundRegistry.fallback(named("item.test.storageKey")));
+        assertEquals(
+            ExtraSounds.id("item.category.arrow"),
+            InventorySoundRegistry.fallback(named("item.test.enderArrow")));
+        assertEquals(
+            ExtraSounds.id("item.category.paper"),
+            InventorySoundRegistry.fallback(named("item.test.mantleManual")));
+        assertEquals(
+            ExtraSounds.id("item.pickup"),
+            InventorySoundRegistry.fallback(named("item.test.wirelessReceiver")));
+        assertEquals(ExtraSounds.id("item.pickup"), InventorySoundRegistry.fallback(named("item.test.mysteryBox")));
+        assertEquals(ExtraSounds.id("item.pickup"), InventorySoundRegistry.fallback(named("item.test.pocketSquid")));
+    }
+
+    @Test
+    public void moddedMechanicalPartsAndToolsUseMetalFamilies() throws Exception {
+        assertEquals(
+            ExtraSounds.id("item.category.metal_bits"),
+            InventorySoundRegistry.fallback(named("item.test.BasicCapacitor")));
+        assertEquals(
+            ExtraSounds.id("item.category.metal_bits"),
+            InventorySoundRegistry.fallback(named("item.test.BasicControlCircuit")));
+        assertEquals(
+            ExtraSounds.id("item.category.metal"),
+            InventorySoundRegistry.fallback(named("item.test.itemGasConduit")));
+        assertEquals(
+            ExtraSounds.id("item.category.metal_sheets"),
+            InventorySoundRegistry.fallback(named("item.test.itemPlateObsidian")));
+        assertEquals(
+            ExtraSounds.id("item.category.gear.iron"),
+            InventorySoundRegistry.fallback(named("item.test.itemToolWrench")));
+        assertEquals(
+            ExtraSounds.id("item.category.metal"),
+            InventorySoundRegistry.fallback(named("item.test.EnrichedIron")));
+        assertEquals(
+            ExtraSounds.id("item.category.loose_metal"),
+            InventorySoundRegistry.fallback(named("item.test.RawOsmiumOre")));
+        assertEquals(
+            ExtraSounds.id("item.category.piece"),
+            InventorySoundRegistry.fallback(named("item.test.itemRubber")));
+        assertEquals(
+            ExtraSounds.id("item.category.dust"),
+            InventorySoundRegistry.fallback(named("item.test.itemAshes")));
+        assertEquals(ExtraSounds.id("item.pickup"), InventorySoundRegistry.fallback(named("item.test.conduitBinder")));
+        assertEquals(
+            ExtraSounds.id("item.category.metal"),
+            InventorySoundRegistry.fallback(named("item.test.stickIron")));
+        assertEquals(
+            ExtraSounds.id("item.category.stone"),
+            InventorySoundRegistry.fallback(named("item.test.obsidianStick")));
+        assertEquals(
+            ExtraSounds.id("item.category.dust"),
+            InventorySoundRegistry.fallback(named("item.test.yellow_cake_uranium")));
+        assertEquals(
+            ExtraSounds.id("item.category.metal_sheets"),
+            InventorySoundRegistry.fallback(named("item.test.foodGrill")));
+        assertEquals(
+            ExtraSounds.id("item.category.metal"),
+            InventorySoundRegistry.fallback(named("item.test.itemUran235")));
+        assertEquals(
+            ExtraSounds.id("item.category.metal"),
+            InventorySoundRegistry.fallback(named("item.test.itemMOX")));
+        assertEquals(
+            ExtraSounds.id("item.category.gear.iron"),
+            InventorySoundRegistry.fallback(named("item.test.javelin")));
+    }
+
+    @Test
+    public void categoryOverridesSetInventoryFamiliesForWholeItemsAndMetadata() throws Exception {
+        Item item = new Item().setHasSubtypes(true);
+        ItemStack whole = stack(item);
+        String name = Item.itemRegistry.getNameForObject(item);
+        ItemSoundRegistry.reload(new String[] { name + "=metal" });
+        assertEquals(ExtraSounds.id("item.category.metal"), InventorySoundRegistry.fallback(whole));
+        ItemSoundRegistry.reload(new String[] { name + "@3=metal_sheets", name + "=dust" });
+        assertEquals(ExtraSounds.id("item.category.dust"), InventorySoundRegistry.fallback(new ItemStack(item, 1, 2)));
+        assertEquals(
+            ExtraSounds.id("item.category.metal_sheets"),
+            InventorySoundRegistry.fallback(new ItemStack(item, 1, 3)));
+        ItemSoundRegistry.reload(new String[] { name + "=none" });
+        assertEquals(ExtraSounds.id("muted"), InventorySoundRegistry.fallback(whole));
+        ItemSoundRegistry.reload(new String[] { name + "=not_a_category" });
+        assertEquals(ExtraSounds.id("item.pickup"), InventorySoundRegistry.fallback(whole));
+    }
 }
