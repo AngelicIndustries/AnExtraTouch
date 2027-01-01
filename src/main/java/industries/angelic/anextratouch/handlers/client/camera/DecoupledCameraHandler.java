@@ -12,6 +12,7 @@ import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.item.EntityBoat;
 import net.minecraft.entity.item.EntityItemFrame;
 import net.minecraft.entity.passive.EntityHorse;
+import net.minecraft.entity.passive.EntityTameable;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.potion.Potion;
@@ -523,8 +524,9 @@ public final class DecoupledCameraHandler {
             float newYaw = yRot + degreesDifference(yRot, targetYaw) * Config.decoupledCameraPlayerTurnSpeed;
 
             // Let vanilla keep prevRotationYaw from tick start for smooth interpolation.
-            // Horses copy their rider's yaw, so turn the rider toward movement just as when walking.
-            if (player.ridingEntity == null || player.ridingEntity instanceof EntityHorse) {
+            // Horses and steerable tame mounts copy their rider's yaw, including underwater and in flight.
+            if (player.ridingEntity == null || player.ridingEntity instanceof EntityHorse
+                || player.ridingEntity instanceof EntityTameable mount && mount.canBeSteered()) {
                 player.rotationYaw = newYaw;
             }
         }
@@ -723,6 +725,20 @@ public final class DecoupledCameraHandler {
         return new VisualReachRay(start, end);
     }
 
+    // This ray bypasses the vanilla mouse-over hook. Older Behavioral builds lack the multipart API.
+    private static boolean checkMultipart = true;
+
+    private static void addMultipartTargets(Minecraft mc, AxisAlignedBB searchBox, List<Entity> candidates) {
+        if (!checkMultipart) return;
+        try {
+            industries.angelic.behavioral.entity.body.MultipartRegistry
+                .addParts(mc.theWorld, searchBox, candidates, Entity::canBeCollidedWith);
+        } catch (NoClassDefFoundError | NoSuchMethodError missingApi) {
+            checkMultipart = false;
+        }
+    }
+
+    @SuppressWarnings("unchecked")
     private static MovingObjectPosition traceVisualEntities(EntityLivingBase renderViewEntity, Vec3 start, Vec3 end,
         MovingObjectPosition blockHit) {
         Minecraft mc = Minecraft.getMinecraft();
@@ -741,7 +757,8 @@ public final class DecoupledCameraHandler {
                 Math.max(start.yCoord, end.yCoord),
                 Math.max(start.zCoord, end.zCoord))
             .expand(1.0D, 1.0D, 1.0D);
-        List<?> candidates = mc.theWorld.getEntitiesWithinAABBExcludingEntity(renderViewEntity, searchBox);
+        List<Entity> candidates = mc.theWorld.getEntitiesWithinAABBExcludingEntity(renderViewEntity, searchBox);
+        addMultipartTargets(mc, searchBox, candidates);
 
         Entity closestEntity = null;
         Vec3 closestHit = null;
