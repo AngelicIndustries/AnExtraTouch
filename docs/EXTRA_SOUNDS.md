@@ -54,12 +54,25 @@ alias handling for AET definitions only.
 
 Items still without a mapping get a guessed family (`ModdedItemSounds`). Ore dictionary
 names are checked first, then whole words of the unlocalized name and the registry name,
-without the mod id. Upgrades, cards and batteries count wherever the word is. Otherwise the
+without the mod id. Upgrades and batteries count wherever the word is. Otherwise the
 last word that names a kind of item wins, so an iron key is a key;
 gears, rods, plates and tools then follow a wood, stone, plastic or leather material.
 Food words only count on `ItemFood`; other food uses `meat` if wolves like it, else
 `food_dry`, and drinks use `potion`. Display names are ignored, since they change with
 the language and anvil renames. Items without a match keep the generic pickup cue.
+
+The guess is only for generic words. To support a mod properly, give its items their own
+events in `sounds.json`, pointing at a family. Add the metadata for subtypes:
+
+```json
+"item.pickup.appliedenergistics2.item.ItemMultiMaterial.55": {
+  "category": "player",
+  "sounds": [{ "name": "anextratouch:item.category.metal_bits", "type": "event" }]
+}
+```
+
+Names are case-sensitive and use the item's registry name with `:` replaced by `.`.
+`*InventorySoundsTest` has examples of tests for a mod's mappings.
 
 `itemSoundOverrides` accepts the families as categories, for example
 `ThermalFoundation:material@4=metal`. `utility` turns the guess off for an item.

@@ -20,6 +20,7 @@ import industries.angelic.anextratouch.handlers.client.ItemSoundRegistry.Categor
  * Guesses an inventory sound family for items without an explicit event or a built-in mapping.
  * Ore dictionary names are checked first, then whole words of the item's own ids. Display names are
  * left out on purpose: they change with the language and with anvil renames.
+ * Keep the words generic. Items that need more than that get their own event in sounds.json.
  */
 final class ModdedItemSounds {
 
@@ -28,7 +29,7 @@ final class ModdedItemSounds {
         .compile("[^A-Za-z]+|(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])");
     private static final Pattern SEGMENT_BREAK = Pattern.compile("[.:/|]");
 
-    /** Small parts that often name what they are for after themselves, such as an ore filter card. */
+    /** Items that often name their variant after themselves, such as a diamond upgrade. */
     private static final Map<String, Category> PARTS = new HashMap<>();
     /** What an item is. The last such word of a name wins, so an iron key is a key. */
     private static final Map<String, Category> FORMS = new HashMap<>();
@@ -38,18 +39,17 @@ final class ModdedItemSounds {
     private static final Map<String, Category> FOODS = new HashMap<>();
 
     static {
-        put(PARTS, Category.METAL_BITS, "card battery");
+        put(PARTS, Category.METAL_BITS, "upgrade battery");
 
         put(
             FORMS,
             Category.METAL,
-            "ingot gear cog rod alloy gem crystal shaft bearing rotor turbine conduit pipe motor engine magnet"
-                + " missile");
+            "ingot gear cog rod alloy gem crystal shaft bearing rotor turbine conduit pipe motor engine magnet");
         put(
             FORMS,
             Category.METAL_BITS,
             "nugget screw rivet coin wire cable circuit processor chip transistor capacitor coil servo"
-                + " module filter bullet");
+                + " module bullet");
         put(FORMS, Category.METAL_SHEETS, "plate sheet foil casing panel hull chassis");
         put(FORMS, Category.LOOSE_METAL, "ore clump crushed cluster");
         put(FORMS, Category.DUST, "dust powder ash flour salt sulfur sulphur saltpeter niter dye seed string feather");
@@ -69,11 +69,11 @@ final class ModdedItemSounds {
             FORMS,
             Category.TOOL,
             "hammer mallet wrench drill saw chainsaw crowbar screwdriver blade knife dagger spear javelin shovel"
-                + " pickaxe sickle scythe gun pistol revolver rifle musket shotgun toolbox finder");
+                + " pickaxe sickle scythe gun pistol revolver rifle musket shotgun toolbox");
 
         put(MATERIALS, Category.WOOD, "wood wooden bamboo");
         put(MATERIALS, Category.STONE, "stone cobblestone flint obsidian basalt marble granite diorite andesite");
-        put(MATERIALS, Category.PIECE, "plastic rubber silicon silicone ceramic polyethylene polyethene hdpe pla");
+        put(MATERIALS, Category.PIECE, "plastic rubber silicon silicone ceramic polyethylene hdpe");
         put(MATERIALS, Category.LEATHER, "leather cloth fabric silk hemp");
         put(
             MATERIALS,
@@ -145,10 +145,6 @@ final class ModdedItemSounds {
     private static Category classify(List<String> words) {
         // Like vanilla's spawn eggs, whatever mob the rest of the name says.
         if (words.contains("spawn") && words.contains("egg")) return Category.WET_SLIPPERY;
-        for (String word : words) {
-            // Often written as one word, such as "toolupgrade".
-            if (word.contains("upgrade")) return Category.METAL_BITS;
-        }
         Category part = last(PARTS, words);
         if (part != null) return part;
         Category form = last(FORMS, words);
@@ -180,13 +176,15 @@ final class ModdedItemSounds {
         return null;
     }
 
-    /** Lowercase words of a name, without segments that only repeat the mod id. */
+    /** Lowercase words of a name, without leading segments that only repeat the mod id. */
     private static List<String> words(String name, String modId) {
         List<String> words = new ArrayList<>();
         if (name == null) return words;
-        for (String segment : SEGMENT_BREAK.split(name)) {
-            if (segment.equalsIgnoreCase(modId)) continue;
-            for (String word : WORD_BREAK.split(segment)) {
+        String[] segments = SEGMENT_BREAK.split(name);
+        for (int i = 0; i < segments.length; i++) {
+            // The last segment is the item's own name, even when the mod is named after it.
+            if (i < segments.length - 1 && segments[i].equalsIgnoreCase(modId)) continue;
+            for (String word : WORD_BREAK.split(segments[i])) {
                 if (!word.isEmpty()) words.add(word.toLowerCase(Locale.ROOT));
             }
         }

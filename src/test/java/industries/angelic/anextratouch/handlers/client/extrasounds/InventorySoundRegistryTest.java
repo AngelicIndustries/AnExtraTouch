@@ -205,15 +205,8 @@ public class InventorySoundRegistryTest {
 
     @Test
     public void partsKeepTheirSoundWhateverTheyAreFor() throws Exception {
-        for (String name : new String[] { "ItemMaterial.CardOreFilter", "magnetCard", "upgrade.diamond", "upgrade.ruby",
-            "toolupgrade.drill_waterproof", "toolupgrade.revolver_bayonet", "itemupgradekit", "batteryCrystal",
-            "itemExistingItemFilter" }) {
+        for (String name : new String[] { "upgrade.diamond", "upgrade.ruby", "drillUpgrade", "batteryCrystal" })
             assertFamily("metal_bits", name);
-        }
-        assertFamily(null, "cardinal");
-        assertFamily("metal", "clusterMissile");
-        assertFamily("gear.iron", "oreFinder");
-        assertFamily("piece", named("Mekanism:Polyethene", new Item().setUnlocalizedName("PlaStick")));
     }
 
     @Test
@@ -274,6 +267,11 @@ public class InventorySoundRegistryTest {
         assertFamily(null, named("IronChest:widget", new Item().setUnlocalizedName("IronChest:widget")));
         assertFamily(null, named("GalacticraftCore:item.parachute", new Item().setUnlocalizedName("parachute")));
         assertFamily("gear.iron", named("BuildCraft|Core:wrenchItem", new Item().setUnlocalizedName("wrenchItem")));
+    }
+
+    @Test
+    public void itemsNamedLikeTheirModStillCount() throws Exception {
+        assertFamily("gear.leather", named("Backpack:backpack", new Item().setUnlocalizedName("backpack")));
     }
 
     @Test
