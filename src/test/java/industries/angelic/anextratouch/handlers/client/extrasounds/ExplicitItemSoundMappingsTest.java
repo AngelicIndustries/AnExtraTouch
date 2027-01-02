@@ -61,20 +61,21 @@ public class ExplicitItemSoundMappingsTest {
         EXPLICIT.put("Mekanism.ConfigurationCard", "metal_bits");
         EXPLICIT.put("MetallurgyCore.metallurgyCore.oreFinder", "gear.iron");
         EXPLICIT.put("DefenseTech.missile", "metal");
-        EXPLICIT.put("DefenseTech.missile.23", "metal_bits");
-        EXPLICIT.put("IC2.itemBatChargeCrystal", "metal_bits");
-        EXPLICIT.put("IC2.itemBatChargeLamaCrystal", "metal_bits");
+        for (String item : new String[] { "itemBatRE", "itemBatREDischarged", "itemAdvBat", "itemBatSU",
+            "itemBatChargeRE", "itemBatChargeAdv", "itemBatChargeCrystal", "itemBatChargeLamaCrystal" })
+            EXPLICIT.put("IC2." + item, "metal_bits");
         EXPLICIT.put("IC2.itemupgradekit", "metal_bits");
         EXPLICIT.put("ringsofdistance.ringofdistance", "ring");
         for (String item : new String[] { "itemExistingItemFilter", "itemPowerItemFilter", "itemLimitedItemFilter",
             "itemModItemFilter" }) EXPLICIT.put("EnderIO." + item, "metal_bits");
-        for (String item : new String[] { "filter", "dropFilter" }) EXPLICIT.put("RandomThings." + item, "metal_bits");
-        EXPLICIT.put("ganyssurface.villageFinder", "gear.iron");
+        EXPLICIT.put("RandomThings.filter", "paper");
+        EXPLICIT.put("RandomThings.dropFilter", "gear.leather");
+        EXPLICIT.put("ganyssurface.villageFinder", "gear.leather");
         EXPLICIT.put("enderioaddons.itemMachineParts.6", "metal_bits");
     }
 
     @Test
-    public void cardsUpgradesFiltersAndBatteriesUseMetalBits() {
+    public void explicitItemsUseTheirFamily() {
         for (Map.Entry<String, String> entry : EXPLICIT.entrySet()) {
             assertEquals(
                 "Wrong family for " + entry.getKey(),
@@ -90,7 +91,8 @@ public class ExplicitItemSoundMappingsTest {
             "anextratouch:item.category.metal_bits",
             target("item.pickup.appliedenergistics2.item.ItemMultiMaterial", 55));
         assertFalse(events.has("item.pickup.appliedenergistics2.item.ItemMultiMaterial"));
-        assertEquals("anextratouch:item.category.metal_bits", target("item.pickup.DefenseTech.missile", 23));
+        // The Missile Module is a whole missile too.
+        assertEquals("anextratouch:item.category.metal", target("item.pickup.DefenseTech.missile", 23));
         assertEquals("anextratouch:item.category.metal", target("item.pickup.DefenseTech.missile", 0));
         assertEquals("anextratouch:item.category.metal", target("item.pickup.DefenseTech.missile", 27));
         assertEquals("anextratouch:item.category.piece", target("item.pickup.Mekanism.Polyethene", 3));

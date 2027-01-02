@@ -29154,7 +29154,52 @@
       }
     ]
   },
-  "item.pickup.DefenseTech.missile.23": {
+  "item.pickup.IC2.itemBatRE": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "anextratouch:item.category.metal_bits",
+        "type": "event"
+      }
+    ]
+  },
+  "item.pickup.IC2.itemBatREDischarged": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "anextratouch:item.category.metal_bits",
+        "type": "event"
+      }
+    ]
+  },
+  "item.pickup.IC2.itemAdvBat": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "anextratouch:item.category.metal_bits",
+        "type": "event"
+      }
+    ]
+  },
+  "item.pickup.IC2.itemBatSU": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "anextratouch:item.category.metal_bits",
+        "type": "event"
+      }
+    ]
+  },
+  "item.pickup.IC2.itemBatChargeRE": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "anextratouch:item.category.metal_bits",
+        "type": "event"
+      }
+    ]
+  },
+  "item.pickup.IC2.itemBatChargeAdv": {
     "category": "player",
     "sounds": [
       {
@@ -29239,7 +29284,7 @@
     "category": "player",
     "sounds": [
       {
-        "name": "anextratouch:item.category.metal_bits",
+        "name": "anextratouch:item.category.paper",
         "type": "event"
       }
     ]
@@ -29248,7 +29293,7 @@
     "category": "player",
     "sounds": [
       {
-        "name": "anextratouch:item.category.metal_bits",
+        "name": "anextratouch:item.category.gear.leather",
         "type": "event"
       }
     ]
@@ -29257,7 +29302,7 @@
     "category": "player",
     "sounds": [
       {
-        "name": "anextratouch:item.category.gear.iron",
+        "name": "anextratouch:item.category.gear.leather",
         "type": "event"
       }
     ]
