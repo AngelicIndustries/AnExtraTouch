@@ -379,8 +379,7 @@ public final class DecoupledCameraHandler {
 
         // Decoupled: update independent camera rotation
         // Matches modern turn() lines 416-417
-        cameraYaw += scaledYaw;
-        cameraPitch = MathHelper.clamp_float(cameraPitch - scaledPitch, -90f, 90f);
+        turnCamera(scaledYaw, scaledPitch);
 
         EntityLivingBase entity = Minecraft.getMinecraft().renderViewEntity;
 
@@ -404,6 +403,18 @@ public final class DecoupledCameraHandler {
         }
 
         return true;
+    }
+
+    /**
+     * Moves the previous rotation along, as vanilla does. The mouse turns the camera every frame, so interpolating
+     * from the last tick would make it crawl at the start of each tick and race at the end.
+     */
+    static void turnCamera(float yaw, float pitch) {
+        float oldPitch = cameraPitch;
+        cameraYaw += yaw;
+        cameraPitch = MathHelper.clamp_float(cameraPitch - pitch, -90f, 90f);
+        prevCameraYaw += yaw;
+        prevCameraPitch += cameraPitch - oldPitch;
     }
 
     /**
